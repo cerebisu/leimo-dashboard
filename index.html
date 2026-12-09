@@ -504,6 +504,14 @@
   .pc-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pc-person { font: 600 14px/1.4 var(--font); color: var(--text); }
   .pc-person.muted { color: var(--grey-400); font-weight: 500; }
+  .pc-more { margin-left: 6px; color: var(--text-weak); font: var(--t-small); }
+  .ct-list { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .ct-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px; gap: 6px; align-items: center; padding-top: var(--s-3); border-top: 1px solid var(--border); }
+  .ct-row input:nth-child(3) { grid-column: 1; }
+  .pd .ct-row input { height: 38px; min-width: 0; padding: 0 10px; border-radius: var(--r-sm); font-size: 14px; }
+  .ct-row .x { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--grey-400); font-size: 16px; cursor: pointer; }
+  .ct-row .x:hover { background: var(--danger-soft); color: var(--danger); }
+  dialog.pd .ct-list .mini { margin: 0; }
   .pc-pos { margin-left: 6px; color: var(--text-weak); font-weight: 500; }
   .pc-line { font: var(--t-small); color: var(--text-weak); font-variant-numeric: tabular-nums; }
   .pcard .side-tools { left: auto; right: 8px; top: 8px; transform: none; padding: 0; background: var(--surface); border-radius: var(--r-sm); }
@@ -894,6 +902,7 @@
     <label>직책<input name="position" autocomplete="off"></label>
     <label>연락처<input name="phone" autocomplete="off"></label>
     <label>메일<input name="email" type="email" autocomplete="off"></label>
+    <div class="ct-list" id="ctList"><button type="button" class="mini" id="ctAdd">+ 담당자</button></div>
     <label class="wide">홈페이지<input name="url" autocomplete="off"></label>
     <label class="wide">메모<textarea name="memo"></textarea></label>
     <div class="wide logo-pick">
@@ -1042,6 +1051,10 @@ function normPartner(p) {
     phone: str(p?.phone), email: str(p?.email), url: str(p?.url), memo: str(p?.memo),
     tags: (Array.isArray(p?.tags) ? p.tags : []).filter(t => PARTNER_TAGS.includes(t)),
     label: LABELS[p?.label] ? p.label : "",
+    // 대표 담당자(위 person…) 말고 더 있는 담당자들
+    contacts: (Array.isArray(p?.contacts) ? p.contacts : [])
+      .map(c => ({ person: str(c?.person).trim(), position: str(c?.position).trim(), phone: str(c?.phone).trim(), email: str(c?.email).trim() }))
+      .filter(c => c.person || c.phone || c.email),
     logo: /^data:image\/(png|jpeg|webp);base64,/.test(str(p?.logo)) ? str(p.logo) : "",   // 작게 줄인 로고 그림
     ...(Number.isFinite(p?.order) ? { order: p.order } : {}),
     updatedAt: Number(p?.updatedAt) || Date.now(),
@@ -1150,6 +1163,7 @@ const rowOf = q => ({
   created_at: new Date(q.createdAt).toISOString(), updated_at: new Date(q.updatedAt).toISOString(),
 });
 let hasPartnerLabel = false;               // 서버의 거래처 표에 색 라벨 칸(label)이 있는지
+let hasPartnerContacts = false;            // 서버의 거래처 표에 추가 담당자 칸(contacts)이 있는지
 let hasPartnerLogo = false;                // 서버의 거래처 표에 로고 칸(logo)이 있는지
 let hasPartnerOrderCol = false;            // 서버의 거래처 표에 순서 칸(sort_order)이 있는지
 const partnerRow = p => ({
@@ -1158,6 +1172,7 @@ const partnerRow = p => ({
   ...(hasPartnerOrderCol ? { sort_order: p.order ?? null } : {}),
   ...(hasPartnerLabel ? { label: p.label } : {}),
   ...(hasPartnerLogo ? { logo: p.logo || "" } : {}),
+  ...(hasPartnerContacts ? { contacts: p.contacts || [] } : {}),
 });
 const partnerFromRow = r => normPartner({ ...r, person: r.contact_person, updatedAt: Date.parse(r.updated_at), order: r.sort_order ?? undefined });
 // 서버와 맞추는 표들. synced = id → 서버에 마지막으로 올린 내용
@@ -1708,7 +1723,7 @@ const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 function renderPartners() {
   const text = partnerFilter.trim().toLowerCase();
   const shown = sorted("partners", db.partners
-    .filter(p => !text || `${p.name} ${p.person} ${p.email} ${p.memo}`.toLowerCase().includes(text)));
+    .filter(p => !text || `${p.name} ${p.person} ${p.email} ${p.memo} ${p.contacts.map(c => `${c.person} ${c.email}`).join(" ")}`.toLowerCase().includes(text)));
   const tbody = $("prows");
   tbody.replaceChildren();
   // Client / Partner 로 나눠 구분선과 함께 보여 줌 (둘 다인 곳은 Client 쪽에)
@@ -1745,6 +1760,7 @@ function renderPartners() {
     const who = line("pc-person", p.person || "담당자 없음");
     if (!p.person) who.classList.add("muted");
     if (p.position) who.append(el("span", "pc-pos", p.position));
+    if (p.contacts.length) { const more = el("span", "pc-more", `외 ${p.contacts.length}명`); who.append(more); who.title = [p.person, ...p.contacts.map(c => c.person)].filter(Boolean).join(", "); }
     info.append(who);
     if (p.phone) info.append(line("pc-line", p.phone));
     if (p.email) info.append(line("pc-line", p.email));
@@ -1786,6 +1802,26 @@ function shrinkLogo(file) {
     img.src = url;
   });
 }
+// 추가 담당자 줄: 이름 · 직책 · 연락처 · 메일
+function contactRow(c) {
+  const row = el("div", "ct-row");
+  [["person", "이름"], ["position", "직책"], ["phone", "연락처"], ["email", "메일"]].forEach(([k, ph]) => {
+    const i = document.createElement("input");
+    i.dataset.k = k; i.placeholder = ph; i.value = c?.[k] || ""; i.autocomplete = "off";
+    row.append(i);
+  });
+  const x = el("button", "x", "×");
+  x.type = "button"; x.title = "이 담당자 지우기";
+  x.addEventListener("click", () => row.remove());
+  row.append(x);
+  return row;
+}
+function showContacts(list) {
+  $("ctList").querySelectorAll(".ct-row").forEach(r => r.remove());
+  list.forEach(c => $("ctAdd").before(contactRow(c)));
+}
+const readContacts = () => [...$("ctList").querySelectorAll(".ct-row")].map(r => Object.fromEntries([...r.querySelectorAll("input")].map(i => [i.dataset.k, i.value.trim()])));
+$("ctAdd").addEventListener("click", () => { const r = contactRow(); $("ctAdd").before(r); r.querySelector("input").focus(); });
 let pendingLogo = "";
 function showLogoPick() {
   const name = $("partnerForm").elements.name.value;
@@ -1827,6 +1863,7 @@ function openPartner(p, group) {             // group: 새로 만들 때 미리 
   f.label.value = v.label;
   pendingLogo = v.logo || "";
   showLogoPick();
+  showContacts(v.contacts);
   f.tagClient.checked = p ? v.tags.includes("Client") : group !== "Partner";
   f.tagPartner.checked = p ? v.tags.includes("Partner") : group === "Partner";
   { const kor = (p ? !v.tags.includes("Client") && v.tags.includes("Partner") : group === "Partner") ? "파트너" : "클라이언트"; $("partnerDialogTitle").textContent = p ? `${kor} 수정` : `새 ${kor}`; }
@@ -1841,6 +1878,7 @@ $("partnerForm").addEventListener("submit", () => {
   p.tags = [f.tagClient.checked && "Client", f.tagPartner.checked && "Partner"].filter(Boolean);
   p.label = LABELS[f.label.value] ? f.label.value : "";
   p.logo = pendingLogo;
+  p.contacts = normPartner({ contacts: readContacts() }).contacts;
   p.updatedAt = Date.now();
   if (!editingPartner) db.partners.push(p);
   persist();
@@ -2178,7 +2216,8 @@ function attachPartnerPicker(node) {
       .sort((a, b) => a.name.localeCompare(b.name, "ko"))
       .slice(0, 30);
     suggest.replaceChildren();
-    matches.forEach(p => {
+    // 담당자가 여러 명인 회사는 사람마다 한 줄씩 보여 줌
+    matches.flatMap(p => [p, ...p.contacts].map(c => ({ name: p.name, person: c.person, position: c.position, phone: c.phone, email: c.email }))).forEach(p => {
       const b = el("button", "", p.name);
       b.type = "button";
       b.append(el("small", "", [p.person, p.position].filter(Boolean).join(" ")));
@@ -2392,6 +2431,7 @@ async function enter() {
   hasPartnerOrderCol = !(await sb.from("partners").select("sort_order").limit(1)).error;
   hasPartnerLabel = !(await sb.from("partners").select("label").limit(1)).error;
   hasPartnerLogo = !(await sb.from("partners").select("logo").limit(1)).error;
+  hasPartnerContacts = !(await sb.from("partners").select("contacts").limit(1)).error;
   hasPurchaseVat = !(await sb.from("purchases").select("vat").limit(1)).error;
   hasOutPerson = !(await sb.from("outsourcing").select("person, birth").limit(1)).error;
   const names = ["quotes", "partners", "projects", "payments", "purchases", "outsourcing"];
