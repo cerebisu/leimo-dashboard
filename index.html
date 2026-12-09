@@ -350,7 +350,7 @@
   .tabs { display: flex; gap: var(--s-6); border-bottom: 1px solid var(--border); }
   .tab {
     height: 44px; padding: 0 2px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none;
-    color: var(--text-weak); font: 600 14px/1 var(--font); letter-spacing: .04em; cursor: pointer; transition: color .12s;
+    color: var(--text-weak); font: 600 16px/1 var(--font); cursor: pointer; transition: color .12s;
   }
   .tab:hover { color: var(--text-sub); }
   body[data-tab="home"] .tab[data-go="home"],
@@ -688,16 +688,16 @@
     </button>
   </header>
   <nav class="tabs">
-    <button class="tab" data-go="home">ALL</button>
-    <button class="tab" data-go="projects">PROJECT</button>
-    <button class="tab" data-go="quotes">ESTIMATE</button>
-    <button class="tab" data-go="partners">CLIENT</button>
+    <button class="tab" data-go="home">전체</button>
+    <button class="tab" data-go="projects">프로젝트</button>
+    <button class="tab" data-go="quotes">견적서</button>
+    <button class="tab" data-go="partners">파트너</button>
   </nav>
   </div>
 
   <div data-sec="projects">
   <div class="sec-head">
-    <h2>PROJECT</h2>
+    <h2>프로젝트</h2>
     <span class="grow"></span>
     <div class="find"><input type="search" id="projectSearch" placeholder="프로젝트명, 거래처 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
   </div>
@@ -726,7 +726,7 @@
   <hr class="sec-rule" data-sec="rule">
   <div data-sec="quotes">
   <div class="sec-head">
-    <h2>ESTIMATE</h2>
+    <h2>견적서</h2>
     <span class="grow"></span>
     <div class="find"><input type="search" id="search" placeholder="프로젝트명, 거래처 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
   </div>
@@ -754,7 +754,7 @@
   </div>
   <div data-sec="partners">
   <div class="sec-head" id="secPartners">
-    <h2>CLIENT</h2>
+    <h2>파트너</h2>
     <span class="grow"></span>
     <div class="find" style="margin-right: -7px"><input type="search" id="partnerSearch" placeholder="이름, 담당자, 메일 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
   </div>
