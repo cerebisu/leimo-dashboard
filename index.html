@@ -238,19 +238,70 @@
   ::placeholder { color: var(--grey-400); }
 
   /* ── 상태 알약 (고를 수 있는 select) ──────────────────── */
-  .toolbar select, .qlist select {
+  .toolbar select, .qlist select, .list-filters select {
     height: 30px; padding: 0 26px 0 var(--s-3); border: 0; border-radius: var(--r-full);
     font: 600 13px/1 var(--font); cursor: pointer; appearance: none; outline: none;
     background: var(--grey-100) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%238b95a1'/%3E%3C/svg%3E") no-repeat right 10px center;
     color: var(--text-sub);
   }
+  /* 상태 알약: 화살표 없이, 네 글자("정산 대기")에 맞춘 같은 폭 */
+  .toolbar select, .qlist select { width: 80px; padding: 0; background-image: none; text-align: center; text-align-last: center; justify-content: center; }
+  /* 기간 선택: 줄의 오른쪽 끝. 위의 '+ 새 프로젝트'처럼 상자 없이 글자만, 화살표 끝이 표의 오른쪽 끝에 맞음 */
+  .list-filters #projectYear, .list-filters #quoteYear {
+    margin: 0 var(--s-5) 0 auto; height: auto; padding: 0; border-radius: var(--r-sm); line-height: 1; background-image: none;   /* 글자 끝이 아래 금액 열의 끝과 같은 세로줄 */   /* 글자 아래가 태그 아래선에 맞음 */
+    background-color: transparent; color: var(--grey-400);
+  }
+  .list-filters #projectYear:hover, .list-filters #quoteYear:hover { color: var(--text-weak); }
+  #projectYear option, #quoteYear option { justify-content: flex-end; text-align: right; }
+  #projectYear::picker(select), #quoteYear::picker(select) { position-area: block-end span-inline-start; min-width: 0; margin-right: -18px; }   /* 펼친 목록도 오른쪽 끝에 맞춤 */
   select[data-status="sent"]     { background-color: var(--blue-50);   color: var(--blue-600); }
   select[data-status="won"]      { background-color: var(--green-50);  color: var(--green-600); }
   select[data-status="lost"]     { background-color: var(--red-50);    color: var(--red-500); }
   select[data-status="active"]   { background-color: var(--yellow-50); color: var(--yellow-700); }
   select[data-status="awaiting"] { background-color: var(--purple-50); color: var(--purple-600); }
   select[data-status="settled"]  { background-color: var(--green-50);  color: var(--green-600); }
-  .tag {
+  /* ── 펼쳐지는 목록(드롭다운)을 둥근 카드 모양으로. 지원하는 브라우저(Chrome·Edge)에서만 적용되고, 아니면 기본 모양 그대로 ── */
+  @supports (appearance: base-select) {
+    .pd select, .qlist select, .toolbar select, .list-filters select, .pd select::picker(select), .qlist select::picker(select), .toolbar select::picker(select), .list-filters select::picker(select) { appearance: base-select; }
+    select::picker(select) {
+      margin: 6px 0; padding: 6px; border: 0; border-radius: var(--r-md);
+      background: var(--surface); box-shadow: var(--shadow-pop); min-width: max(120px, anchor-size(width)); box-sizing: border-box;
+    }
+    select option {
+      padding: 9px 12px; border-radius: var(--r-sm); background: none;
+      color: var(--text); font: 500 14px/1.3 var(--font); cursor: pointer;
+    }
+    /* 열자마자 깔려 있는 표시는 없음: 마우스를 올리거나 키보드로 옮길 때만 배경이 생김 */
+    select option:focus { outline: none; }
+    select option:hover, select option:focus-visible { background: var(--grey-100); }
+    select option:checked { color: var(--primary); font-weight: 600; }
+    select option::checkmark { display: none; }
+    .pd select { display: flex; align-items: center; }
+    /* 입력 창의 선택 칸도 목록의 기간 선택과 같은 작은 삼각형 화살표를 씀 */
+    .pd select::picker-icon { display: none; }
+    .pd select {
+      padding-right: 28px;
+      background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%238b95a1'/%3E%3C/svg%3E") no-repeat right 12px center;
+    }
+    /* 상태 목록의 항목: 가운데 정렬. 배경 면 없이 글자색으로만 상태를 나타냄 */
+    .qlist select option, .toolbar select option {
+      justify-content: center; text-align: center; padding: 9px 14px; margin: 4px 0; border-radius: var(--r-full);   /* 올렸을 때의 배경이 상태 표시와 같은 알약 모양 */
+      background: none; color: var(--text-sub); font: 600 13px/1 var(--font);
+    }
+    :is(.qlist, .toolbar) option[value="sent"]     { color: var(--blue-600); }
+    :is(.qlist, .toolbar) option[value="won"]      { color: var(--green-600); }
+    :is(.qlist, .toolbar) option[value="lost"]     { color: var(--red-500); }
+    :is(.qlist, .toolbar) option[value="active"]   { color: var(--yellow-700); }
+    :is(.qlist, .toolbar) option[value="awaiting"] { color: var(--purple-600); }
+    :is(.qlist, .toolbar) option[value="settled"]  { color: var(--green-600); }
+    :is(.qlist, .toolbar) select option:is(:hover, :focus-visible) { background: var(--grey-100); }
+    :is(.qlist, .toolbar) select option:checked { font-weight: 600; }
+    :is(.qlist, .toolbar) select::picker(select) { min-width: 0; padding: 4px 8px; }
+    /* 상태 알약의 펼친 목록은 알약 가운데에 맞춤 */
+    .qlist select::picker(select), .toolbar select::picker(select) { position-area: block-end span-all; justify-self: anchor-center; }
+    .qlist select::picker-icon, .toolbar select::picker-icon, .list-filters select::picker-icon { display: none; }
+    .qlist select, .toolbar select, .list-filters select { display: inline-flex; align-items: center; }
+  }  .tag {
     display: inline-block; padding: 5px 10px; margin-right: var(--s-1); border-radius: var(--r-full);
     font: var(--t-tiny); background: var(--blue-50); color: var(--blue-600);
   }
@@ -286,17 +337,20 @@
   .login .error { min-height: 18px; margin: var(--s-1) 0 0; color: var(--danger); font: var(--t-small); }
 
   /* ── 목록 화면 공통 ─────────────────────────────────── */
-  .list { max-width: 1120px; margin: 0 auto; padding: var(--s-8) var(--s-6) 80px; color: var(--text); font: var(--t-body); }
+  .list { max-width: 1120px; margin: 0 auto; padding: 0 var(--s-6) 80px; color: var(--text); font: var(--t-body); }
   .list-head { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-4); }
   .list-head img { height: 22px; margin-right: 6px; }
   .list-head img.studio { height: 13px; opacity: .7; align-self: flex-end; margin: 0 0 4px -9px; }
   .list-head .grow { flex: 1; }
+  /* 로고 · 로그아웃 · 탭 줄은 스크롤해도 위에 고정 */
+  .list-top { position: sticky; top: 0; z-index: 20; margin-bottom: var(--s-8); padding-top: var(--s-8); background: var(--bg); }
+  .home-btn { display: flex; align-items: center; align-self: stretch; gap: var(--s-2); padding: 0; border: 0; background: none; cursor: pointer; }
 
   /* 탭: '전체'는 프로젝트와 견적서를 함께, 나머지는 그 항목만 보여 줌 */
-  .tabs { display: flex; gap: var(--s-6); margin-bottom: var(--s-8); border-bottom: 1px solid var(--border); }
+  .tabs { display: flex; gap: var(--s-6); border-bottom: 1px solid var(--border); }
   .tab {
     height: 44px; padding: 0 2px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none;
-    color: var(--text-weak); font: 600 16px/1 var(--font); cursor: pointer; transition: color .12s;
+    color: var(--text-weak); font: 600 14px/1 var(--font); letter-spacing: .04em; cursor: pointer; transition: color .12s;
   }
   .tab:hover { color: var(--text-sub); }
   body[data-tab="home"] .tab[data-go="home"],
@@ -379,6 +433,49 @@
   .row-tool.del:hover { background: var(--danger-soft); color: var(--danger); }
   .row-tool svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .qlist .muted { color: var(--grey-400); font-weight: 500; }
+  /* 거래처 색 라벨 */
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; vertical-align: 1px; }
+  .pc-logo.lab { background: color-mix(in srgb, var(--lab) 15%, white); color: var(--lab); }
+  .pd .swatches { display: flex; align-items: center; gap: 10px; }
+  .pd .swatches > span { margin-right: 4px; color: var(--text-weak); font: var(--t-tiny); }
+  .pd .swatches label { display: block; cursor: pointer; }
+  .pd .swatches input { position: absolute; opacity: 0; pointer-events: none; }
+  .pd .swatches i { display: block; width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); transition: box-shadow .1s; }
+  .pd .swatches i.none { background: var(--surface); border: 1.5px dashed var(--grey-400); box-sizing: border-box; }
+  .pd .swatches input:checked + i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+  .pd .swatches input:focus-visible + i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary); }
+  /* 거래처 묶음 제목 (Client / Partner) + 구분선 */
+  .pc-group { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-2); min-height: 34px; margin-top: var(--s-2);   /* 태그 줄과 같은 높이: 카드 윗선이 프로젝트 표 윗선과 맞음 */ color: var(--text); font: 700 15px/1 var(--font); }
+  .pc-group:first-child { margin-top: 0; }
+  .pc-group span { color: var(--text-weak); font: var(--t-small); }
+  .pc-group::after { content: ""; flex: 1; margin-left: var(--s-2); border-top: 1px solid var(--grey-300); }
+  /* 검색(프로젝트 · 견적서 · 거래처): 상자 없이 밑줄 + 돋보기 */
+  .line-search { margin: calc(var(--s-2) * -1) 0 var(--s-6); }
+  .line-search input, .list-filters input[type="search"] {
+    width: 280px; height: 40px; padding: 0 0 0 28px; border: 0; border-bottom: 1px solid var(--grey-300); border-radius: 0; outline: none;
+    color: var(--text); font: 500 15px/1.4 var(--font);
+    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%238b95a1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat left center;
+    transition: border-color .12s;
+  }
+  .list-filters { align-items: flex-end; }
+  /* 제목 줄 오른쪽의 돋보기: 누르면 왼쪽으로 검색 칸이 펼쳐짐. 글자가 들어 있으면 펼친 채로 남음 */
+  .find { display: flex; align-items: center; align-self: center; margin-right: calc(var(--s-5) - 7px); }
+  .find input {
+    width: 0; height: 32px; padding: 0; border: 0; border-bottom: 1px solid transparent; border-radius: 0; outline: none; opacity: 0;
+    background: none; color: var(--text); font: 500 14px/1.4 var(--font); transition: width .18s, opacity .12s, border-color .12s;
+  }
+  .find:focus-within input, .find input:not(:placeholder-shown) { width: 220px; padding: 0 4px; opacity: 1; border-bottom-color: var(--grey-300); }
+  .find input:focus { border-bottom-color: var(--text); }
+  .find-btn { width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--grey-400); cursor: pointer; display: grid; place-items: center; }
+  .find-btn:hover, .find:focus-within .find-btn { color: var(--text-sub); }
+  .find-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .line-search input:focus, .list-filters input[type="search"]:focus { border-color: transparent; border-bottom-color: var(--text); box-shadow: none; }
+  /* 묶음 끝의 + 카드 */
+  .pcard.pc-add {
+    align-items: center; justify-content: center; border: 1.5px dashed var(--grey-300); background: none; box-shadow: none;
+    color: var(--grey-400); font: 300 32px/1 var(--font);
+  }
+  .pcard.pc-add:hover { border-color: var(--grey-400); color: var(--text-sub); background: var(--surface); box-shadow: none; transform: none; }
   /* 거래처 카드 (명함 모양) */
   .pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s-4); }
   .pcard {
@@ -444,6 +541,9 @@
   /* 합계의 끝자리를 맨 오른쪽 금액 열의 끝자리에 맞춤 (칸 안쪽 여백만큼 들여 씀) */
   #projectCount, #listCount { margin-right: var(--s-5); font-variant-numeric: tabular-nums; }
   .qlist .c-supply, .qlist .c-total { overflow: visible; }
+  /* 표 아래 왼쪽의 '+ 새 …' 버튼: 글자 시작이 표 첫 칸의 글자 시작과 맞음 */
+  .list-foot .text-btn { position: relative; margin: -6px 0 -6px 14px; padding-left: 22px; }   /* + 는 글자 왼쪽 바깥에 두고, 글자가 표의 글자와 맞음 */
+  .list-foot .text-btn .plus { position: absolute; left: 8px; }
   .list-foot .link-btn { padding: 2px 8px; margin: -2px 0 -2px -8px; }
   .list-empty { padding: 64px 0; margin: 0; text-align: center; color: var(--text-weak); }
   .list-foot { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; margin: var(--s-4) 0 0;   /* 건수·합계는 오른쪽 끝, 되돌리기는 왼쪽 */ color: var(--text-weak); font: var(--t-small); }
@@ -476,25 +576,62 @@
   .pd h3 small { color: var(--text-weak); font: var(--t-small); }
   .sub { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
   .sub-row { display: grid; gap: 6px; align-items: center; }
-  .sub-row.payments    { grid-template-columns: 1fr 92px 124px 108px 146px 30px; }
-  .sub-row.purchases   { grid-template-columns: 1fr 124px 108px 146px 30px; }
-  .sub-row.outsourcing { grid-template-columns: 1fr 84px 96px 112px 108px 146px 30px; }
+  /* 입금·매입·외주가 같은 칸 나눔을 써서 금액·부가세·날짜 열이 세로로 맞음 */
+  .sub-row { grid-template-columns: 1fr 84px 96px 124px 108px 146px 30px; }
+  .sub-row.payments > :first-child  { grid-column: span 2; }
+  .sub-row.purchases > :first-child { grid-column: span 3; }
   .pd .sub-row input:not([type="checkbox"]), .pd .sub-row select { height: 38px; min-width: 0; padding: 0 10px; border-radius: var(--r-sm); font-size: 14px; }
   .sub-row .x { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--grey-400); font-size: 16px; cursor: pointer; }
   .sub-row .x:hover { background: var(--danger-soft); color: var(--danger); }
   .sub-row .calc { color: var(--text-weak); font: var(--t-small); text-align: right; white-space: nowrap; }
   .sub-empty { margin: 0; color: var(--grey-400); font: var(--t-small); }
-  .summary {
-    grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-4) var(--s-3);
-    margin-top: var(--s-5); padding: var(--s-5); background: var(--grey-50); border-radius: var(--r-lg);
+  .summary { grid-column: 1 / -1; margin-top: var(--s-5); padding: var(--s-5); background: var(--grey-50); border-radius: var(--r-lg); }
+  .s-groups { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-10); }
+  .s-group h4 { margin: 0 0 var(--s-3); padding-bottom: var(--s-2); border-bottom: 1px solid var(--border); color: var(--text-weak); font: var(--t-tiny); }
+  .s-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding: 3px 0; }
+  .s-row span { color: var(--text-sub); font: var(--t-small); }
+  .s-row b { font: 600 14px/1.4 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .s-row.strong b { font-weight: 700; color: var(--primary); }
+  .s-row.big b { font: 700 20px/1.2 var(--font); }
+  /* 순이익: 이름은 위, 금액은 묶음 맨 아래 오른쪽(옆 묶음의 마지막 줄과 같은 높이) */
+  .s-group { display: flex; flex-direction: column; }
+  .s-row.big { justify-content: flex-end; gap: var(--s-4); margin-top: var(--s-3); padding: var(--s-3) 0 0; border-top: 1px solid var(--border); }
+  .s-row.warn b { color: var(--danger); }
+  .s-note { margin: 2px 0 0; text-align: right; color: var(--text-weak); font: var(--t-small); font-variant-numeric: tabular-nums; }
+  .s-more { margin-top: var(--s-3); }
+  /* 화살표 없이 글자 진하기로만 접힘/펼침을 나타냄 */
+  .s-more summary { display: inline-block; list-style: none; cursor: pointer; color: var(--grey-400); font: var(--t-small); user-select: none; }
+  .s-more summary::-webkit-details-marker { display: none; }
+  .s-more summary:hover { color: var(--text-sub); }
+  .s-more[open] summary { color: var(--text); font-weight: 600; }
+  .s-detail { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 var(--s-10); margin-top: var(--s-2); }
+  /* ── 날짜 고르기 (달력) ───────────────────────────────── */
+  .pd input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+  .pd input[type="date"] {
+    cursor: pointer; font-variant-numeric: tabular-nums;
+    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b0b8c1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='3'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E") no-repeat right 10px center;
   }
-  .summary span { display: block; margin-bottom: 4px; color: var(--text-weak); font: var(--t-tiny); }
-  .summary b { font: 700 16px/1.3 var(--font); font-variant-numeric: tabular-nums; }
-  .summary .warn b { color: var(--danger); }
+  .cal {
+    position: fixed; inset: auto; margin: 0; width: 268px; padding: var(--s-3); border: 0; border-radius: var(--r-md);
+    background: var(--surface); box-shadow: var(--shadow-pop); color: var(--text); font: var(--t-small);
+  }
+  .cal-head { display: flex; align-items: center; gap: 2px; margin-bottom: var(--s-2); }
+  .cal-head b { flex: 1; padding-left: 6px; font: 700 15px/1 var(--font); }
+  .cal-nav { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-weak); font-size: 18px; line-height: 1; cursor: pointer; }
+  .cal-nav:hover { background: var(--grey-100); color: var(--text); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .cal-wd { height: 28px; display: grid; place-items: center; color: var(--grey-400); font: var(--t-tiny); }
+  .cal-day { height: 32px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: 500 13px/1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer; }
+  .cal-day:hover { background: var(--grey-100); }
+  .cal-day.today { color: var(--primary); font-weight: 700; }
+  .cal-day.on, .cal-day.on:hover { background: var(--primary); color: #fff; font-weight: 700; }
+  .cal-foot { display: flex; justify-content: space-between; margin-top: var(--s-2); }
+  .cal-foot button { height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-weak); font: 600 13px/1 var(--font); cursor: pointer; }
+  .cal-foot button:hover { background: var(--grey-100); color: var(--text); }
 
   /* ── 견적서 To 칸에서 거래처 고르기 ───────────────────── */
   .suggest {
-    position: fixed; z-index: 50; display: none; min-width: 280px; max-height: 300px; overflow: auto;
+    position: fixed; z-index: 50; display: none; min-width: 280px; max-height: 300px; overflow: auto; overscroll-behavior: contain;
     padding: 6px; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-pop);
   }
   .suggest button {
@@ -538,9 +675,12 @@
 </section>
 
 <section class="list" id="listView">
+  <div class="list-top">
   <header class="list-head">
-    <img src="assets/logo-leimo.png" alt="LEIMO">
-    <img class="studio" src="assets/logo-design-studio.png" alt="Design Studio">
+    <button type="button" class="home-btn" id="btnHome" title="처음 화면으로" aria-label="처음 화면으로">
+      <img src="assets/logo-leimo.png" alt="LEIMO">
+      <img class="studio" src="assets/logo-design-studio.png" alt="Design Studio">
+    </button>
     <span class="grow"></span>
     <span class="save-state" id="listSave"></span>
     <button class="icon-btn" id="btnLogout" title="로그아웃" aria-label="로그아웃" hidden>
@@ -548,21 +688,22 @@
     </button>
   </header>
   <nav class="tabs">
-    <button class="tab" data-go="home">전체</button>
-    <button class="tab" data-go="projects">프로젝트</button>
-    <button class="tab" data-go="quotes">견적서</button>
-    <button class="tab" data-go="partners">거래처</button>
+    <button class="tab" data-go="home">ALL</button>
+    <button class="tab" data-go="projects">PROJECT</button>
+    <button class="tab" data-go="quotes">ESTIMATE</button>
+    <button class="tab" data-go="partners">CLIENT</button>
   </nav>
+  </div>
 
   <div data-sec="projects">
   <div class="sec-head">
-    <h2>프로젝트</h2>
+    <h2>PROJECT</h2>
     <span class="grow"></span>
-    <button class="text-btn" id="btnProjectNew">+ 새 프로젝트</button>
+    <div class="find"><input type="search" id="projectSearch" placeholder="프로젝트명, 거래처 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
   </div>
   <div class="list-filters">
-    <input type="search" id="projectSearch" placeholder="프로젝트명, 거래처 검색">
     <div class="chips" id="projectChips"></div>
+    <select id="projectYear" title="기간 (시작일 기준)"></select>
   </div>
   <div class="qlist-wrap">
     <table class="qlist">
@@ -579,19 +720,19 @@
     </table>
     <p class="list-empty" id="projectEmpty" hidden></p>
   </div>
-  <p class="list-foot"><span id="projectCount"></span><span id="projectSave" hidden></span></p>
+  <p class="list-foot"><span id="projectCount"></span><span id="projectSave" hidden></span><button class="text-btn" id="btnProjectNew"><span class="plus">+</span>새 프로젝트</button></p>
 
   </div>
   <hr class="sec-rule" data-sec="rule">
   <div data-sec="quotes">
   <div class="sec-head">
-    <h2>견적서</h2>
+    <h2>ESTIMATE</h2>
     <span class="grow"></span>
-    <button class="text-btn" id="btnNew">+ 새 견적서</button>
+    <div class="find"><input type="search" id="search" placeholder="프로젝트명, 거래처 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
   </div>
   <div class="list-filters">
-    <input type="search" id="search" placeholder="프로젝트명, 거래처 검색">
     <div class="chips" id="chips"></div>
+    <select id="quoteYear" title="기간 (견적 날짜 기준)"></select>
   </div>
   <div class="qlist-wrap">
     <table class="qlist">
@@ -608,17 +749,14 @@
     </table>
     <p class="list-empty" id="listEmpty" hidden></p>
   </div>
-  <p class="list-foot"><span id="listCount"></span></p>
+  <p class="list-foot"><span id="listCount"></span><button class="text-btn" id="btnNew"><span class="plus">+</span>새 견적서</button></p>
 
   </div>
   <div data-sec="partners">
   <div class="sec-head" id="secPartners">
-    <h2>거래처</h2>
+    <h2>CLIENT</h2>
     <span class="grow"></span>
-    <button class="text-btn" id="btnPartnerNew">+ 새 거래처</button>
-  </div>
-  <div class="list-filters">
-    <input type="search" id="partnerSearch" placeholder="이름, 담당자, 메일 검색">
+    <div class="find" style="margin-right: -7px"><input type="search" id="partnerSearch" placeholder="이름, 담당자, 메일 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
   </div>
   <div class="pcards" id="prows"></div>
   <p class="list-empty" id="partnerEmpty" hidden></p>
@@ -635,6 +773,7 @@
   </div>
 </section>
 <dialog class="pd big" id="projectDialog">
+  <div class="cal" id="calendar" popover></div>
   <form method="dialog" id="projectForm">
     <h2 id="projectDialogTitle">프로젝트</h2>
     <label class="wide">프로젝트명<input name="name" required autocomplete="off"></label>
@@ -650,7 +789,7 @@
     <div class="sub" id="sub-payments"></div>
     <h3>매입 <small>프로젝트에 쓴 비용 · 공급가액 기준</small><button type="button" class="mini" data-add="purchases">+ 매입</button></h3>
     <div class="sub" id="sub-purchases"></div>
-    <h3>외주 <small>세전 지급액 · 원천징수 3.3%</small><button type="button" class="mini" data-add="outsourcing">+ 외주</button></h3>
+    <h3>외주 <small>세전 지급액</small><button type="button" class="mini" data-add="outsourcing">+ 외주</button></h3>
     <div class="sub" id="sub-outsourcing"></div>
 
     <div class="summary" id="projectSummary"></div>
@@ -675,6 +814,15 @@
     <label>메일<input name="email" type="email" autocomplete="off"></label>
     <label class="wide">홈페이지<input name="url" autocomplete="off"></label>
     <label class="wide">메모<textarea name="memo"></textarea></label>
+    <div class="wide swatches">
+      <span>색 라벨</span>
+      <label title="없음"><input type="radio" name="label" value="" checked><i class="none"></i></label>
+      <label title="빨강"><input type="radio" name="label" value="red"><i style="background:#f04452"></i></label>
+      <label title="주황"><input type="radio" name="label" value="orange"><i style="background:#f59f00"></i></label>
+      <label title="초록"><input type="radio" name="label" value="green"><i style="background:#12b886"></i></label>
+      <label title="파랑"><input type="radio" name="label" value="blue"><i style="background:#3182f6"></i></label>
+      <label title="보라"><input type="radio" name="label" value="purple"><i style="background:#8b5cf6"></i></label>
+    </div>
     <div class="wide checks">
       <label><input type="checkbox" name="tagClient"> Client (발주처)</label>
       <label><input type="checkbox" name="tagPartner"> Partner (협력사)</label>
@@ -788,6 +936,14 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const uuid = () => crypto.randomUUID ? crypto.randomUUID()
   : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 const PARTNER_TAGS = ["Client", "Partner"];
+// 거래처 색 라벨 (없음 + 5색)
+const LABELS = { red: "#f04452", orange: "#f59f00", green: "#12b886", blue: "#3182f6", purple: "#8b5cf6" };
+// 거래처명 앞에 붙이는 색 점
+function labelDot(cell, partner) {
+  const color = LABELS[partner?.label];
+  if (color) { const dot = document.createElement("i"); dot.className = "dot"; dot.style.background = color; cell.prepend(dot); }
+  return cell;
+}
 function normPartner(p) {
   return {
     // Notion에서 온 번호(붙임표 없는 32자)는 표준 모양으로 바꿔 씀
@@ -795,6 +951,7 @@ function normPartner(p) {
     name: str(p?.name).trim(), person: str(p?.person), position: str(p?.position),
     phone: str(p?.phone), email: str(p?.email), url: str(p?.url), memo: str(p?.memo),
     tags: (Array.isArray(p?.tags) ? p.tags : []).filter(t => PARTNER_TAGS.includes(t)),
+    label: LABELS[p?.label] ? p.label : "",
     ...(Number.isFinite(p?.order) ? { order: p.order } : {}),
     updatedAt: Number(p?.updatedAt) || Date.now(),
   };
@@ -901,11 +1058,13 @@ const rowOf = q => ({
   client_company: q.client.company, total: quoteTotal(q), data: q,
   created_at: new Date(q.createdAt).toISOString(), updated_at: new Date(q.updatedAt).toISOString(),
 });
+let hasPartnerLabel = false;               // 서버의 거래처 표에 색 라벨 칸(label)이 있는지
 let hasPartnerOrderCol = false;            // 서버의 거래처 표에 순서 칸(sort_order)이 있는지
 const partnerRow = p => ({
   id: p.id, name: p.name, contact_person: p.person, position: p.position, phone: p.phone,
   email: p.email, url: p.url, memo: p.memo, tags: p.tags, updated_at: new Date(p.updatedAt).toISOString(),
   ...(hasPartnerOrderCol ? { sort_order: p.order ?? null } : {}),
+  ...(hasPartnerLabel ? { label: p.label } : {}),
 });
 const partnerFromRow = r => normPartner({ ...r, person: r.contact_person, updatedAt: Date.parse(r.updated_at), order: r.sort_order ?? undefined });
 // 서버와 맞추는 표들. synced = id → 서버에 마지막으로 올린 내용
@@ -1355,12 +1514,17 @@ function toggleTag(f, k) {
   if (k === "all") f.status.clear();
   else if (!f.status.delete(k)) f.status.add(k);
 }
-const filter = { text: "", status: new Set(["draft"]) };          // 처음에는 '작성 중'만
+const filter = { text: "", status: new Set(["draft", "sent"]), year: String(new Date().getFullYear()) };   // 처음에는 '작성 중'과 '발송'
 
 function renderList() {
   const text = filter.text.trim().toLowerCase();
   const matchText = q => !text || `${q.client.company} ${q.title} ${q.client.person}`.toLowerCase().includes(text);
-  const pool = db.quotes.filter(matchText);
+  const years = [...new Set([String(new Date().getFullYear()), ...db.quotes.map(q => q.date.slice(0, 4)).filter(Boolean)])].sort().reverse();
+  const pick = $("quoteYear");
+  pick.replaceChildren(new Option("전체 기간", ""), ...years.map(y => new Option(`${y}년`, y)));
+  if (filter.year && !years.includes(filter.year)) filter.year = "";
+  pick.value = filter.year;
+  const pool = db.quotes.filter(q => (!filter.year || q.date.startsWith(filter.year)) && matchText(q));
   const shown = sorted("quotes", pool.filter(q => pass(filter, q.status)));
 
   // 상태별 건수 칩
@@ -1397,7 +1561,7 @@ function renderList() {
     title.style.fontWeight = 600;
     tr.append(
       title,
-      cell("c-client", q.client.company, "거래처 없음"),
+      labelDot(cell("c-client", q.client.company, "거래처 없음"), db.partners.find(x => sameName(x.name, q.client.company))),
       cell("c-date", q.date.replaceAll("-", ".")),
       stCell, total);
     dragRow(tr, "quotes", q);
@@ -1447,16 +1611,35 @@ function renderPartners() {
     .filter(p => !text || `${p.name} ${p.person} ${p.email} ${p.memo}`.toLowerCase().includes(text)));
   const tbody = $("prows");
   tbody.replaceChildren();
-  shown.forEach(p => {
+  // Client / Partner 로 나눠 구분선과 함께 보여 줌 (둘 다인 곳은 Client 쪽에)
+  const groupOf = p => (p.tags.includes("Client") ? "Client" : p.tags.includes("Partner") ? "Partner" : "Etc");
+  // 묶음 끝에 놓이는 + 카드: 누르면 그 묶음의 구분이 체크된 새 거래처 창이 열림
+  const addCard = group => {
+    const b = el("button", "pcard pc-add", "+");
+    b.type = "button"; b.title = "새 거래처"; b.setAttribute("aria-label", `새 거래처 (${group})`);
+    b.addEventListener("click", () => openPartner(null, group));
+    return b;
+  };
+  let lastGroup = "";
+  [...shown].sort((a, b) => ["Client", "Partner", "Etc"].indexOf(groupOf(a)) - ["Client", "Partner", "Etc"].indexOf(groupOf(b))).forEach(p => {
+    if (groupOf(p) !== lastGroup) {
+      if (lastGroup) tbody.append(addCard(lastGroup));
+      lastGroup = groupOf(p);
+      const h = el("div", "pc-group");
+      h.append(el("b", "", lastGroup), el("span", "", String(shown.filter(x => groupOf(x) === lastGroup).length)));
+      tbody.append(h);
+    }
     // 명함 모양 카드: 위에 로고 자리(이름 첫 글자) + 거래처명, 아래에 담당자 · 연락처 · 메일
     const tr = el("div", "pcard");
     const line = (cls, value) => { const d = el("div", cls, value); d.title = value; return d; };
     const head = el("div", "pc-head");
     const title = el("div", "pc-title");
     const tags = el("div", "pc-tags");
-    p.tags.forEach(t => tags.append(el("span", t === "Partner" ? "tag partner" : "tag", t)));
+    if (p.tags.length > 1) tags.append(el("span", "tag partner", "Partner"));   // 묶음 제목이 구분을 말해 주므로, 둘 다일 때만 표시
     title.append(line("pc-name", p.name || "이름 없음"), tags);
-    head.append(el("div", "pc-logo", [...p.name.replace(/[\s\[\]()]/g, "")][0] || "?"), title);
+    const logo = el("div", "pc-logo", [...p.name.replace(/[\s\[\]()]/g, "")][0] || "?");
+    if (LABELS[p.label]) { logo.classList.add("lab"); logo.style.setProperty("--lab", LABELS[p.label]); }
+    head.append(logo, title);
     const info = el("div", "pc-info");
     const who = line("pc-person", p.person || "담당자 없음");
     if (!p.person) who.classList.add("muted");
@@ -1470,6 +1653,7 @@ function renderPartners() {
     dragRow(tr, "partners", p);
     tbody.append(tr);
   });
+  if (lastGroup || !text) tbody.append(addCard(lastGroup || "Client"));
   const empty = $("partnerEmpty");
   empty.hidden = shown.length > 0;
   empty.textContent = db.partners.length ? "조건에 맞는 거래처가 없습니다." : "아직 거래처가 없습니다. '+ 새 거래처'로 시작해 보세요.";
@@ -1491,13 +1675,14 @@ function deletePartner(p) {
   renderProjects();
   return true;
 }
-function openPartner(p) {
+function openPartner(p, group) {             // group: 새로 만들 때 미리 체크할 구분 (Client / Partner)
   editingPartner = p;
   const f = $("partnerForm").elements;
   const v = p || normPartner({});
   ["name", "person", "position", "phone", "email", "url", "memo"].forEach(k => { f[k].value = v[k]; });
-  f.tagClient.checked = p ? v.tags.includes("Client") : true;
-  f.tagPartner.checked = v.tags.includes("Partner");
+  f.label.value = v.label;
+  f.tagClient.checked = p ? v.tags.includes("Client") : group !== "Partner";
+  f.tagPartner.checked = p ? v.tags.includes("Partner") : group === "Partner";
   $("partnerDialogTitle").textContent = p ? "거래처 수정" : "새 거래처";
   $("partnerDelete").hidden = !p;
   $("partnerDialog").showModal();
@@ -1508,17 +1693,18 @@ $("partnerForm").addEventListener("submit", () => {
   const p = editingPartner || normPartner({});
   ["name", "person", "position", "phone", "email", "url", "memo"].forEach(k => { p[k] = f[k].value.trim(); });
   p.tags = [f.tagClient.checked && "Client", f.tagPartner.checked && "Partner"].filter(Boolean);
+  p.label = LABELS[f.label.value] ? f.label.value : "";
   p.updatedAt = Date.now();
   if (!editingPartner) db.partners.push(p);
   persist();
   renderPartners();
   renderProjects();
+  renderList();
 });
 $("partnerCancel").addEventListener("click", () => $("partnerDialog").close());
 $("partnerDelete").addEventListener("click", () => {
   if (deletePartner(editingPartner)) $("partnerDialog").close();
 });
-$("btnPartnerNew").addEventListener("click", () => openPartner(null));
 $("partnerSearch").addEventListener("input", e => { partnerFilter = e.target.value; renderPartners(); });
 // 탭: 마지막으로 보던 탭을 기억해 둠
 const TAB_KEY = "leimo-tab";
@@ -1531,8 +1717,20 @@ let savedTab = "home";
 try { savedTab = localStorage.getItem(TAB_KEY) || "home"; } catch {}
 document.body.dataset.tab = ["home", "projects", "quotes", "partners"].includes(savedTab) ? savedTab : "home";
 document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => setTab(b.dataset.go)));
+// 로고: 탭 · 태그 · 기간 · 검색 · 정렬을 모두 처음 상태로
+$("btnHome").addEventListener("click", () => {
+  const year = String(new Date().getFullYear());
+  Object.assign(projectFilter, { text: "", status: new Set(["active"]), year });
+  Object.assign(filter, { text: "", status: new Set(["draft", "sent"]), year });
+  partnerFilter = "";
+  ["projectSearch", "search", "partnerSearch"].forEach(id => { $(id).value = ""; });
+  Object.keys(viewSort).forEach(k => { viewSort[k] = null; });
+  document.activeElement?.blur();
+  renderProjects(); renderList(); renderPartners();
+  setTab("home");
+});
 // ── 프로젝트 화면 ──────────────────────────────────────
-const projectFilter = { text: "", status: new Set(["active"]) };  // 처음에는 '진행 중'만
+const projectFilter = { text: "", status: new Set(["active"]), year: String(new Date().getFullYear()) };   // 기간은 올해부터  // 처음에는 '진행 중'만
 const sum = (list, f = e => e.amount) => list.reduce((s, e) => s + f(e), 0);
 const won = n => `₩ ${fmt(Math.round(n))}`;
 const partnerName = id => db.partners.find(x => x.id === id)?.name || "";
@@ -1547,7 +1745,14 @@ function projectDays(p) {
 
 function renderProjects() {
   const text = projectFilter.text.trim().toLowerCase();
-  const pool = db.projects.filter(p => !text || `${p.name} ${partnerName(p.partnerId)}`.toLowerCase().includes(text));
+  // 기간: 시작일의 연도로 거름. 시작일이 없는 프로젝트는 '전체 기간'에서만 보임
+  const years = [...new Set([String(new Date().getFullYear()), ...db.projects.map(p => p.start.slice(0, 4)).filter(Boolean)])].sort().reverse();
+  const pick = $("projectYear");
+  pick.replaceChildren(new Option("전체 기간", ""), ...years.map(y => new Option(`${y}년`, y)));
+  if (projectFilter.year && !years.includes(projectFilter.year)) projectFilter.year = "";
+  pick.value = projectFilter.year;
+  const pool = db.projects.filter(p => (!projectFilter.year || p.start.startsWith(projectFilter.year))
+    && (!text || `${p.name} ${partnerName(p.partnerId)}`.toLowerCase().includes(text)));
   const shown = sorted("projects", pool.filter(p => pass(projectFilter, p.status)));
 
   const chips = $("projectChips");
@@ -1581,7 +1786,7 @@ function renderProjects() {
     sideTools(supply, () => duplicateProject(p), () => deleteProject(p));
     const name = cell("", p.name, "이름 없음");
     name.style.fontWeight = 600;
-    tr.append(name, cell("c-client", partnerName(p.partnerId), "거래처 없음"),
+    tr.append(name, labelDot(cell("c-client", partnerName(p.partnerId), "거래처 없음"), db.partners.find(x => x.id === p.partnerId)),
       cell("c-period", p.start ? `${p.start.replaceAll("-", ".")} ~` : "", "기간 없음"), stCell, supply);
     tr.addEventListener("click", e => { if (!e.target.closest("select, button")) openProject(p); });
     dragRow(tr, "projects", p);
@@ -1615,6 +1820,7 @@ function deleteProject(p) {
 // 입력 창: 복사본(pj)을 고치다가 '저장'을 눌러야 실제로 반영됨
 let pjEditing = null, pj = null;
 function openProject(p, preset) {
+  summaryOpen = false;                     // 창을 열 때는 늘 접힌 상태
   pjEditing = p;
   pj = p ? clone(p) : normProject(preset || {});
   const f = $("projectForm").elements;
@@ -1697,21 +1903,64 @@ function renderSummary() {
   const profit = pj.supply - buy - out;
   const days = projectDays(pj);
   const due = pj.supply - received;
-  const items = [
-    ["공급가", won(pj.supply)], ["부가세 10%", won(Math.floor(pj.supply * 0.1))],
-    ["입금 합계", won(received)], ["미수금", won(Math.max(0, due)), due > 0 && received > 0],
-    ["매입 합계", won(buy)], ["외주비 (세전)", won(out)],
-    ["원천징수 3.3%", won(tax)], ["외주 실지급액", won(out - tax)],
-    ["순이익 (공급가 − 매입 − 외주)", won(profit), profit < 0], ["수행일수", days ? `${days}일` : "—"],
-    ["일 단가 (순이익 ÷ 일수)", days ? won(profit / days) : "—"], ["입금 부가세 합계", won(sum(pj.payments, e => e.vat))],
-    ["매입 부가세 합계", won(sum(pj.purchases, e => e.vat))],
-  ];
-  $("projectSummary").replaceChildren(...items.map(([label, value, warn]) => {
-    const d = el("div", warn ? "warn" : "");
-    d.append(el("span", "", label), el("b", "", value));
-    return d;
-  }));
+  // 세 묶음(받을 돈 · 쓴 돈 · 남는 돈)만 늘 보이고, 세금 관련 숫자는 '자세히' 안에 둠
+  const row = (label, value, cls) => { const d = el("div", `s-row ${cls || ""}`); d.append(el("span", "", label), el("b", "", value)); return d; };
+  const group = (...rows) => { const g = el("div", "s-group"); g.append(...rows); return g; };
+  const net = row("순이익", won(profit), `big ${profit < 0 ? "warn" : ""}`);
+  const groups = el("div", "s-groups");
+  groups.append(
+    group(row("공급가", won(pj.supply)), row("입금", won(received)),
+      row("미수금", won(Math.max(0, due)), due > 0 ? "strong" : "")),
+    group(row("매입", won(buy)), row("외주 (세전)", won(out))));
+  const more = el("details", "s-more");
+  more.open = summaryOpen;
+  more.addEventListener("toggle", () => { summaryOpen = more.open; });
+  const grid = el("div", "s-detail");
+  grid.append(
+    row("매출 부가세", won(Math.floor(pj.supply * 0.1))), row("입금 부가세 합계", won(sum(pj.payments, e => e.vat))),
+    row("매입 부가세 합계", won(sum(pj.purchases, e => e.vat))), row("외주 원천징수", won(tax)),
+    row("외주 실지급액", won(out - tax)));
+  more.append(el("summary", "", "자세히"), grid);
+  $("projectSummary").replaceChildren(groups, more, net);   // 순이익은 맨 아래 오른쪽
 }
+// ── 날짜 고르기 (달력). 날짜 칸을 누르면 뜨고, 직접 숫자를 쳐 넣는 것도 그대로 됨 ──
+const cal = $("calendar");
+let calInput = null, calYM = [2026, 0];
+function drawCal() {
+  const [y, m] = calYM;
+  const btn = (cls, label, run) => { const b = el("button", cls, label); b.type = "button"; b.addEventListener("click", run); return b; };
+  const move = step => () => { const d = new Date(y, m + step, 1); calYM = [d.getFullYear(), d.getMonth()]; drawCal(); };
+  const pick = v => () => { calInput.value = v; calInput.dispatchEvent(new Event("input", { bubbles: true })); cal.hidePopover(); };
+  const head = el("div", "cal-head");
+  head.append(el("b", "", `${y}년 ${m + 1}월`), btn("cal-nav", "‹", move(-1)), btn("cal-nav", "›", move(1)));
+  const grid = el("div", "cal-grid");
+  [..."일월화수목금토"].forEach(w => grid.append(el("span", "cal-wd", w)));
+  for (let i = new Date(y, m, 1).getDay(); i > 0; i--) grid.append(el("span"));
+  for (let d = 1, last = new Date(y, m + 1, 0).getDate(); d <= last; d++) {
+    const iso = `${y}-${pad(m + 1)}-${pad(d)}`;
+    const b = btn("cal-day", String(d), pick(iso));
+    if (iso === today()) b.classList.add("today");
+    if (iso === calInput.value) b.classList.add("on");
+    grid.append(b);
+  }
+  const foot = el("div", "cal-foot");
+  foot.append(btn("", "지우기", pick("")), btn("", "오늘", pick(today())));
+  cal.replaceChildren(head, grid, foot);
+}
+$("projectDialog").addEventListener("click", e => {
+  const input = e.target.closest?.('input[type="date"]');
+  if (!input || !cal.showPopover) return;
+  calInput = input;
+  const d = isDate(input.value) ? input.value : today();
+  calYM = [Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1];
+  drawCal();
+  if (!cal.matches(":popover-open")) cal.showPopover();
+  const r = input.getBoundingClientRect(), w = cal.offsetWidth, h = cal.offsetHeight;
+  cal.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+  cal.style.top = `${r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+});
+
+let summaryOpen = false;                   // '자세히'를 펼쳐 둔 상태 (숫자를 고쳐도 유지)
 $("projectForm").addEventListener("input", () => {
   const f = $("projectForm").elements;
   ["name", "partnerId", "status", "paymentStage", "start", "end", "memo"].forEach(k => { pj[k] = f[k].value; });
@@ -1744,6 +1993,8 @@ $("projectQuote").addEventListener("click", () => {
 });
 $("btnProjectNew").addEventListener("click", () => openProject(null));
 $("projectSearch").addEventListener("input", e => { projectFilter.text = e.target.value; renderProjects(); });
+document.querySelectorAll(".find-btn").forEach(b => b.addEventListener("click", () => b.previousElementSibling.focus()));
+$("projectYear").addEventListener("change", e => { projectFilter.year = e.target.value; renderProjects(); });
 
 // 견적서를 '수주'로 바꾸면 그 내용으로 프로젝트를 만들지 물어봄
 function offerProject(q) {
@@ -1797,7 +2048,7 @@ function attachPartnerPicker(node) {
   node.addEventListener("input", open);
   node.addEventListener("blur", () => { suggest.style.display = "none"; });
 }
-addEventListener("scroll", () => { suggest.style.display = "none"; }, true);
+addEventListener("scroll", e => { if (e.target !== suggest) suggest.style.display = "none"; }, true);   // 목록 안에서 굴리는 것은 닫지 않음
 
 // ── 샘플 내용: 화면을 미리 보기 위한 예시. 번호가 정해져 있어 한 번에 지울 수 있음 ──
 const sid = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -1908,6 +2159,7 @@ addEventListener("hashchange", route);
 // ── 버튼 ───────────────────────────────────────────────
 $("btnNew").addEventListener("click", createQuote);
 $("search").addEventListener("input", e => { filter.text = e.target.value; renderList(); });
+$("quoteYear").addEventListener("change", e => { filter.year = e.target.value; renderList(); });
 $("btnBackup").addEventListener("click", () =>
   download(`견적서 전체 백업 (${today()}).json`, { app: "leimo-quotes", exportedAt: new Date().toISOString(), quotes: db.quotes, partners: db.partners, projects: db.projects }));
 
@@ -1983,6 +2235,7 @@ function showLogin(message = "") {
 async function enter() {
   hasOrderCol = !(await sb.from("projects").select("sort_order").limit(1)).error;
   hasPartnerOrderCol = !(await sb.from("partners").select("sort_order").limit(1)).error;
+  hasPartnerLabel = !(await sb.from("partners").select("label").limit(1)).error;
   hasPurchaseVat = !(await sb.from("purchases").select("vat").limit(1)).error;
   hasOutPerson = !(await sb.from("outsourcing").select("person, birth").limit(1)).error;
   const names = ["quotes", "partners", "projects", "payments", "purchases", "outsourcing"];
