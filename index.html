@@ -491,6 +491,11 @@
     flex: none; width: 40px; height: 40px; border-radius: var(--r-md); background: var(--grey-100);
     color: var(--text-sub); font: 700 17px/40px var(--font); text-align: center;
   }
+  .pc-logo.img { background: #fff center / contain no-repeat; box-shadow: inset 0 0 0 1px var(--border, rgba(0,0,0,.08)); background-origin: content-box; padding: 4px; box-sizing: border-box; }
+  dialog.pd .logo-pick { display: flex; align-items: center; justify-content: flex-start; gap: var(--s-3); font-size: 13px; color: var(--text-sub); }
+  .logo-pick .pc-logo { cursor: pointer; }
+  dialog.pd .logo-pick .mini { margin: 0; }
+  .logo-pick small { color: var(--text-sub); opacity: .8; }
   .pc-title { min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
   .pc-name { max-width: 100%; font: 700 16px/1.3 var(--font); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pc-tags { display: flex; gap: 4px; }
@@ -891,6 +896,14 @@
     <label>메일<input name="email" type="email" autocomplete="off"></label>
     <label class="wide">홈페이지<input name="url" autocomplete="off"></label>
     <label class="wide">메모<textarea name="memo"></textarea></label>
+    <div class="wide logo-pick">
+      <span>로고</span>
+      <div class="pc-logo" id="logoPreview" title="이미지 고르기"></div>
+      <button type="button" class="mini" id="logoChoose">이미지 고르기</button>
+      <button type="button" class="mini" id="logoClear" hidden>지우기</button>
+      <small id="logoHint"></small>
+      <input type="file" id="logoFile" accept="image/*" hidden>
+    </div>
     <div class="wide swatches">
       <span>색 라벨</span>
       <label title="없음"><input type="radio" name="label" value="" checked><i class="none"></i></label>
@@ -1029,6 +1042,7 @@ function normPartner(p) {
     phone: str(p?.phone), email: str(p?.email), url: str(p?.url), memo: str(p?.memo),
     tags: (Array.isArray(p?.tags) ? p.tags : []).filter(t => PARTNER_TAGS.includes(t)),
     label: LABELS[p?.label] ? p.label : "",
+    logo: /^data:image\/(png|jpeg|webp);base64,/.test(str(p?.logo)) ? str(p.logo) : "",   // 작게 줄인 로고 그림
     ...(Number.isFinite(p?.order) ? { order: p.order } : {}),
     updatedAt: Number(p?.updatedAt) || Date.now(),
   };
@@ -1136,12 +1150,14 @@ const rowOf = q => ({
   created_at: new Date(q.createdAt).toISOString(), updated_at: new Date(q.updatedAt).toISOString(),
 });
 let hasPartnerLabel = false;               // 서버의 거래처 표에 색 라벨 칸(label)이 있는지
+let hasPartnerLogo = false;                // 서버의 거래처 표에 로고 칸(logo)이 있는지
 let hasPartnerOrderCol = false;            // 서버의 거래처 표에 순서 칸(sort_order)이 있는지
 const partnerRow = p => ({
   id: p.id, name: p.name, contact_person: p.person, position: p.position, phone: p.phone,
   email: p.email, url: p.url, memo: p.memo, tags: p.tags, updated_at: new Date(p.updatedAt).toISOString(),
   ...(hasPartnerOrderCol ? { sort_order: p.order ?? null } : {}),
   ...(hasPartnerLabel ? { label: p.label } : {}),
+  ...(hasPartnerLogo ? { logo: p.logo || "" } : {}),
 });
 const partnerFromRow = r => normPartner({ ...r, person: r.contact_person, updatedAt: Date.parse(r.updated_at), order: r.sort_order ?? undefined });
 // 서버와 맞추는 표들. synced = id → 서버에 마지막으로 올린 내용
@@ -1723,6 +1739,7 @@ function renderPartners() {
     title.append(line("pc-name", p.name || "이름 없음"), tags);
     const logo = el("div", "pc-logo", [...p.name.replace(/[\s\[\]()]/g, "")][0] || "?");
     if (LABELS[p.label]) { logo.classList.add("lab"); logo.style.setProperty("--lab", LABELS[p.label]); }
+    paintLogo(logo, p.logo);
     head.append(logo, title);
     const info = el("div", "pc-info");
     const who = line("pc-person", p.person || "담당자 없음");
@@ -1743,6 +1760,49 @@ function renderPartners() {
   empty.textContent = db.partners.length ? "조건에 맞는 곳이 없습니다." : "아직 등록된 곳이 없습니다. + 카드로 시작해 보세요.";
   $("partnerCount").textContent = shown.length ? `${shown.length}곳` : "";
 }
+// 로고: 그림이 있으면 흰 바탕 위에 그림을, 없으면 이름 첫 글자를 보여 줌
+function paintLogo(box, logo, letter) {
+  box.classList.toggle("img", !!logo);
+  box.style.backgroundImage = logo ? `url("${logo}")` : "";
+  if (logo) box.textContent = ""; else if (letter !== undefined) box.textContent = letter;
+}
+// 고른 그림을 긴 쪽 160px로 줄여 글자(data URL)로 바꿈 — 서버에 다른 내용과 함께 저장됨
+function shrinkLogo(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let out = c.toDataURL("image/png");
+      if (out.length > 120000) out = c.toDataURL("image/webp", .85);
+      out.length > 200000 ? reject(new Error("big")) : resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("read")); };
+    img.src = url;
+  });
+}
+let pendingLogo = "";
+function showLogoPick() {
+  const name = $("partnerForm").elements.name.value;
+  paintLogo($("logoPreview"), pendingLogo, [...name.replace(/[\s\[\]()]/g, "")][0] || "?");
+  $("logoClear").hidden = !pendingLogo;
+  $("logoHint").textContent = hasPartnerLogo ? "" : "서버에 로고 칸이 없어 새로 고치면 사라집니다.";
+}
+$("logoChoose").addEventListener("click", () => $("logoFile").click());
+$("logoPreview").addEventListener("click", () => $("logoFile").click());
+$("logoClear").addEventListener("click", () => { pendingLogo = ""; showLogoPick(); });
+$("logoFile").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try { pendingLogo = await shrinkLogo(file); showLogoPick(); }
+  catch { $("logoHint").textContent = "이 그림은 쓸 수 없습니다. PNG나 JPG로 올려 주세요."; }
+});
 function duplicatePartner(src) {
   const p = normPartner({ ...clone(src), id: "", name: `${src.name} (복사)`, createdAt: 0, updatedAt: 0 });
   db.partners.push(p);
@@ -1765,6 +1825,8 @@ function openPartner(p, group) {             // group: 새로 만들 때 미리 
   const v = p || normPartner({});
   ["name", "person", "position", "phone", "email", "url", "memo"].forEach(k => { f[k].value = v[k]; });
   f.label.value = v.label;
+  pendingLogo = v.logo || "";
+  showLogoPick();
   f.tagClient.checked = p ? v.tags.includes("Client") : group !== "Partner";
   f.tagPartner.checked = p ? v.tags.includes("Partner") : group === "Partner";
   { const kor = (p ? !v.tags.includes("Client") && v.tags.includes("Partner") : group === "Partner") ? "파트너" : "클라이언트"; $("partnerDialogTitle").textContent = p ? `${kor} 수정` : `새 ${kor}`; }
@@ -1778,6 +1840,7 @@ $("partnerForm").addEventListener("submit", () => {
   ["name", "person", "position", "phone", "email", "url", "memo"].forEach(k => { p[k] = f[k].value.trim(); });
   p.tags = [f.tagClient.checked && "Client", f.tagPartner.checked && "Partner"].filter(Boolean);
   p.label = LABELS[f.label.value] ? f.label.value : "";
+  p.logo = pendingLogo;
   p.updatedAt = Date.now();
   if (!editingPartner) db.partners.push(p);
   persist();
@@ -2328,6 +2391,7 @@ async function enter() {
   hasOrderCol = !(await sb.from("projects").select("sort_order").limit(1)).error;
   hasPartnerOrderCol = !(await sb.from("partners").select("sort_order").limit(1)).error;
   hasPartnerLabel = !(await sb.from("partners").select("label").limit(1)).error;
+  hasPartnerLogo = !(await sb.from("partners").select("logo").limit(1)).error;
   hasPurchaseVat = !(await sb.from("purchases").select("vat").limit(1)).error;
   hasOutPerson = !(await sb.from("outsourcing").select("person, birth").limit(1)).error;
   const names = ["quotes", "partners", "projects", "payments", "purchases", "outsourcing"];
