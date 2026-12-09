@@ -1,0 +1,6 @@
+# 웹에 올리는 것은 화면 파일과 로고뿐. 거래처 연락처가 든 import 폴더 등은 절대 올리지 않음
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/assets/

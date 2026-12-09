@@ -1,0 +1,1996 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>견적서</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    /* 엑셀 열 너비(B~G)를 픽셀로 환산 */
+    --col-project: 370px;
+    --col-service: 247px;
+    --col-price:   148px;
+    --col-number:  114px;
+    --col-unit:     51px;
+    --col-amount:  205px;
+    --sheet-w: 1135px;          /* 위 6개 열의 합 */
+    --page-w: 1377px;           /* 인쇄 배율 56% 기준 A4 한 장의 너비 */
+    --page-pad-x: 121px;
+    --page-pad-y: 128px;
+    --ink: #404040;
+    --line: #000;
+    --line-soft: #434343;
+    --band: #f2f2f2;
+    --accent: #ff0000;
+    --indent: 9px;
+    /* 프리텐다드: PC에 설치된 글꼴을 먼저 쓰고, 없으면 웹 글꼴을 내려받음 */
+    --font: "Pretendard", "Pretendard Variable", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  html { overflow-y: scroll; scrollbar-gutter: stable; }   /* 스크롤 막대 자리를 늘 비워 두어 탭마다 폭이 달라지지 않게 */
+  body {
+    background: #e9e9ec;
+    font-family: var(--font);
+    font-synthesis: none;
+    font-size: 10pt;
+    font-weight: 400;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .stage { padding: 20px 0 64px; }
+  .page {
+    width: var(--page-w);
+    min-height: calc(var(--page-w) * 1.4142);
+    margin: 0 auto;
+    padding: var(--page-pad-y) var(--page-pad-x);
+    background: #fff;
+    box-shadow: 0 2px 24px rgba(0,0,0,.12);
+    zoom: var(--fit, 1);
+  }
+  .sheet { width: var(--sheet-w); }
+
+  /* ── 상단: 날짜 / 로고 / 사업자 정보 / 제목 ───────────── */
+  .head { position: relative; }
+  .date { height: 15pt; margin-top: 15pt; line-height: 15pt; position: relative; }
+  .date .date-text { cursor: pointer; padding: 0 2px; margin-left: -2px; }
+  .date input { position: absolute; left: 0; top: 100%; width: 0; height: 0; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+  .biz .ed, .title .ed { display: inline-block; min-width: 60px; }
+  .title .ed { flex: 1; white-space: pre-wrap; }
+  .logos {
+    height: 50pt;
+    display: flex; justify-content: flex-end; align-items: flex-end;
+    gap: 7px; padding-bottom: 14px;
+  }
+  .logos .studio { width: 105px; height: auto; opacity: .43; margin-bottom: -4px; }
+  .logos .brand  { width: 118px; height: auto; opacity: .2; }
+  .biz { margin-top: 17pt; text-align: right; }
+  .biz div { height: 17pt; line-height: 17pt; }
+  .title {
+    width: calc(var(--col-project) + var(--col-service) + var(--col-price));
+    min-height: 34pt;
+    display: flex; align-items: center;
+    margin: 0; font-size: 20pt; font-weight: 800; line-height: 1.25;
+    word-break: keep-all;
+  }
+  .head-gap { height: 40pt; }
+
+  /* ── 견적 표 ───────────────────────────────────────── */
+  table.items { width: var(--sheet-w); border-collapse: collapse; table-layout: fixed; }
+  .items col.c-project { width: var(--col-project); }
+  .items col.c-service { width: var(--col-service); }
+  .items col.c-price   { width: var(--col-price); }
+  .items col.c-number  { width: var(--col-number); }
+  .items col.c-unit    { width: var(--col-unit); }
+  .items col.c-amount  { width: var(--col-amount); }
+
+  .items th, .items td {
+    height: 26.25pt; padding: 0 var(--indent);
+    text-align: left; vertical-align: middle;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-weight: 400;
+  }
+  .items thead th {
+    height: 25pt; font-size: 12pt; font-weight: 800;
+    border-bottom: 2px solid var(--line);
+  }
+  .items .num    { font-variant-numeric: tabular-nums; }
+  .items .amount { text-align: right; }
+  .items .unit   { text-align: center; padding: 0; }
+  .items .project  { font-weight: 700; }
+  .items .category { font-weight: 700; }
+  .items .service  { padding-left: calc(var(--indent) * 2); }
+
+  /* 합계 3줄: Subtotal / VAT / TOTAL */
+  .items tr.sum td { font-weight: 800; }
+  .items tr.sum td.label { padding-left: 2px; }
+  .items tr.sum td.won { padding: 0 6px 0 2px; }
+  .items tr.sum td.won .money { display: flex; justify-content: space-between; }
+  .items tr.subtotal td.label,
+  .items tr.subtotal td.unit,
+  .items tr.subtotal td.won { border-bottom: 1px solid var(--line-soft); }
+  .items tr.total td.label,
+  .items tr.total td.unit,
+  .items tr.total td.won {
+    color: var(--accent);
+    border-top: 2px solid var(--line-soft);
+    border-bottom: 2px solid var(--line-soft);
+  }
+
+  .rule { height: 40pt; border-bottom: 2px solid var(--line); }
+
+  /* ── 하단: From / To ───────────────────────────────── */
+  .parties {
+    display: grid;
+    grid-template-columns:
+      var(--col-project) var(--col-service) var(--col-price)
+      var(--col-number) var(--col-unit) var(--col-amount);
+    text-align: right;
+  }
+  .parties > div { height: 15.75pt; line-height: 15.75pt; white-space: nowrap; }
+  .parties .band { height: 23pt; line-height: 23pt; background: var(--band); }
+  .parties .gap  { height: 10pt; grid-column: 1 / -1; }
+  .parties .label { font-weight: 800; }
+  .parties .value { padding-right: var(--indent); }
+  .parties .name  { font-weight: 800; padding-right: var(--indent); }
+
+  /* ── 입력 기능 (화면에서만 보이는 요소들) ─────────────── */
+  .ed { outline: none; cursor: text; border-radius: 2px; }
+  .items td.ed { line-height: 26.25pt; }   /* 입력 커서가 칸의 세로 가운데에 오도록 */
+  /* 비고: 프로젝트명 아래, 그 분류의 항목 줄들에 걸쳐 놓이는 여러 줄 메모 */
+  .items td.note {
+    vertical-align: top; padding: 7px var(--indent) 7px;
+    white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; text-overflow: clip;
+    font-size: 9pt; line-height: 1.6; color: #6e6e6e;
+  }
+  .items tbody tr { position: relative; }
+  .row-tools {
+    position: absolute; left: 100%; top: 0; height: 100%;
+    width: var(--page-pad-x);           /* 금액 오른쪽 여백 전체가 반응하도록 */
+    display: flex; align-items: center; gap: 3px; padding-left: 10px;
+    opacity: 0;
+  }
+  .items tbody tr:hover .row-tools,
+  .items tbody tr:focus-within .row-tools { opacity: 1; }
+  .row-tools button {
+    width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px;
+    background: #ececef; color: #666; font: 400 12px/1 var(--font); cursor: pointer;
+  }
+  .row-tools button:hover { background: #dcdce2; color: #111; }
+  .row-tools button.del:hover { background: #ffe1e1; color: #d40000; }
+  .add {
+    border: 0; background: none; padding: 3px 6px; margin-right: 4px; border-radius: 4px;
+    color: #b3b3b8; font: 400 9pt/1 var(--font); cursor: pointer;
+  }
+  .add:hover { background: #f0f0f3; color: var(--ink); }
+  .items td.adds { overflow: visible; padding-left: calc(var(--indent) * 2 - 6px); }
+
+  /* ══ 스타일 체계 ═══════════════════════════════════════
+     목록·입력 창·로그인 등 '종이' 바깥의 모든 화면은 아래 값만 사용합니다.
+     (견적서 종이 자체는 엑셀 양식을 따르므로 여기에 포함하지 않습니다.)
+     색을 바꾸려면 이 블록의 값만 고치면 전체에 반영됩니다. */
+  :root {
+    /* 색 — 회색 단계 */
+    --grey-900: #191f28;  --grey-800: #333d4b;  --grey-700: #4e5968;  --grey-600: #6b7684;
+    --grey-500: #8b95a1;  --grey-400: #b0b8c1;  --grey-300: #d1d6db;  --grey-200: #e5e8eb;
+    --grey-100: #f2f4f6;  --grey-50:  #f9fafb;  --white: #fff;
+    /* 색 — 강조와 상태 */
+    --blue-500: #3182f6;   --blue-600: #1b64da;   --blue-50: #e8f3ff;
+    --red-500: #f04452;    --red-50: #ffeeee;
+    --green-600: #029359;  --green-50: #e3f7ee;
+    --yellow-700: #a86400; --yellow-50: #fff4d6;
+    --purple-600: #6b3fd4; --purple-50: #f1ebff;
+    /* 쓰임새별 이름 */
+    --bg: var(--grey-100);          --surface: var(--white);
+    --text: var(--grey-900);        --text-sub: var(--grey-700);   --text-weak: var(--grey-500);
+    --border: var(--grey-200);      --hairline: var(--grey-100);
+    --primary: var(--blue-500);     --primary-hover: var(--blue-600);  --primary-soft: var(--blue-50);
+    --danger: var(--red-500);       --danger-soft: var(--red-50);
+    /* 모서리 */
+    --r-sm: 8px;  --r-md: 12px;  --r-lg: 16px;  --r-xl: 20px;  --r-full: 999px;
+    /* 간격 (4의 배수) */
+    --s-1: 4px;  --s-2: 8px;  --s-3: 12px;  --s-4: 16px;  --s-5: 20px;  --s-6: 24px;  --s-8: 32px;  --s-10: 40px;
+    /* 글자 */
+    --t-title: 700 22px/1.3 var(--font);
+    --t-head:  700 17px/1.4 var(--font);
+    --t-body:  500 15px/1.5 var(--font);
+    --t-small: 500 13px/1.4 var(--font);
+    --t-tiny:  600 12px/1.3 var(--font);
+    /* 높이와 그림자 */
+    --h-control: 44px;  --h-control-sm: 36px;
+    --shadow-card: 0 1px 3px rgba(0, 27, 55, .06);
+    --shadow-pop:  0 12px 40px rgba(0, 27, 55, .18);
+    --focus: 0 0 0 3px var(--blue-50);
+  }
+  body { background: var(--bg); }
+
+  /* ── 버튼 ─────────────────────────────────────────── */
+  .btn, .toolbar button {
+    height: var(--h-control-sm); padding: 0 var(--s-4); border: 0; border-radius: var(--r-sm);
+    background: var(--grey-200); color: var(--text-sub); font: 600 14px/1 var(--font);
+    cursor: pointer; white-space: nowrap; transition: background .12s;
+  }
+  .btn:hover, .toolbar button:hover { background: var(--grey-300); }
+  .btn.primary, .toolbar button.primary { background: var(--primary); color: var(--white); }
+  .btn.primary:hover, .toolbar button.primary:hover { background: var(--primary-hover); }
+  .btn.danger { background: var(--danger-soft); color: var(--danger); }
+  .btn.danger:hover { background: #ffdcdc; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .mini {
+    height: 30px; padding: 0 var(--s-3); margin-left: auto; border: 0; border-radius: var(--r-sm);
+    background: var(--primary-soft); color: var(--primary); font: 600 13px/1 var(--font); cursor: pointer;
+  }
+  .mini:hover { background: #d6e8ff; }
+
+  /* ── 입력 칸 ───────────────────────────────────────── */
+  .login input, .list-filters input, .pd input:not([type="checkbox"]), .pd textarea, .pd select {
+    height: var(--h-control); padding: 0 var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md);
+    background: var(--surface); color: var(--text); font: 500 15px/1.4 var(--font); outline: none;
+    transition: border-color .12s, box-shadow .12s;
+  }
+  .login input:focus, .list-filters input:focus, .pd input:focus, .pd textarea:focus, .pd select:focus {
+    border-color: var(--primary); box-shadow: var(--focus);
+  }
+  ::placeholder { color: var(--grey-400); }
+
+  /* ── 상태 알약 (고를 수 있는 select) ──────────────────── */
+  .toolbar select, .qlist select {
+    height: 30px; padding: 0 26px 0 var(--s-3); border: 0; border-radius: var(--r-full);
+    font: 600 13px/1 var(--font); cursor: pointer; appearance: none; outline: none;
+    background: var(--grey-100) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%238b95a1'/%3E%3C/svg%3E") no-repeat right 10px center;
+    color: var(--text-sub);
+  }
+  select[data-status="sent"]     { background-color: var(--blue-50);   color: var(--blue-600); }
+  select[data-status="won"]      { background-color: var(--green-50);  color: var(--green-600); }
+  select[data-status="lost"]     { background-color: var(--red-50);    color: var(--red-500); }
+  select[data-status="active"]   { background-color: var(--yellow-50); color: var(--yellow-700); }
+  select[data-status="awaiting"] { background-color: var(--purple-50); color: var(--purple-600); }
+  select[data-status="settled"]  { background-color: var(--green-50);  color: var(--green-600); }
+  .tag {
+    display: inline-block; padding: 5px 10px; margin-right: var(--s-1); border-radius: var(--r-full);
+    font: var(--t-tiny); background: var(--blue-50); color: var(--blue-600);
+  }
+  .tag.partner { background: var(--grey-100); color: var(--text-sub); }
+
+  /* ── 견적서 편집 화면의 위쪽 막대 ─────────────────────── */
+  .toolbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; justify-content: center; align-items: center; gap: var(--s-2);
+    padding: var(--s-3) var(--s-4); margin-bottom: var(--s-3);
+    background: rgba(242, 244, 246, .88); backdrop-filter: blur(8px);
+  }
+  .toolbar .status { margin-left: var(--s-2); min-width: 110px; color: var(--text-weak); font: var(--t-small); }
+  .toolbar .sep { width: 1px; height: 18px; background: var(--grey-300); margin: 0 var(--s-1); }
+
+  /* ── 화면 전환 ─────────────────────────────────────── */
+  #loginView, #listView, #partnersView, #projectsView, #editView { display: none; }
+  body[data-view="login"] #loginView { display: flex; }
+  body[data-view="list"] #listView,
+  body[data-view="partners"] #partnersView,
+  body[data-view="projects"] #projectsView,
+  body[data-view="edit"] #editView { display: block; }
+
+  /* ── 로그인 ────────────────────────────────────────── */
+  .login { min-height: 100vh; align-items: center; justify-content: center; padding: var(--s-6); }
+  .login form {
+    width: 360px; padding: var(--s-10) var(--s-8) var(--s-8); background: var(--surface); border-radius: var(--r-xl);
+    box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: var(--s-2);
+  }
+  .login img { height: 24px; align-self: flex-start; margin-bottom: var(--s-5); }
+  .login label { margin-top: var(--s-2); color: var(--text-weak); font: var(--t-tiny); }
+  .login .btn { height: 52px; margin-top: var(--s-4); border-radius: var(--r-md); font-size: 16px; }
+  .login .error { min-height: 18px; margin: var(--s-1) 0 0; color: var(--danger); font: var(--t-small); }
+
+  /* ── 목록 화면 공통 ─────────────────────────────────── */
+  .list { max-width: 1120px; margin: 0 auto; padding: var(--s-8) var(--s-6) 80px; color: var(--text); font: var(--t-body); }
+  .list-head { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-4); }
+  .list-head img { height: 22px; margin-right: 6px; }
+  .list-head img.studio { height: 13px; opacity: .7; align-self: flex-end; margin: 0 0 4px -9px; }
+  .list-head .grow { flex: 1; }
+
+  /* 탭: '전체'는 프로젝트와 견적서를 함께, 나머지는 그 항목만 보여 줌 */
+  .tabs { display: flex; gap: var(--s-6); margin-bottom: var(--s-8); border-bottom: 1px solid var(--border); }
+  .tab {
+    height: 44px; padding: 0 2px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none;
+    color: var(--text-weak); font: 600 16px/1 var(--font); cursor: pointer; transition: color .12s;
+  }
+  .tab:hover { color: var(--text-sub); }
+  body[data-tab="home"] .tab[data-go="home"],
+  body[data-tab="projects"] .tab[data-go="projects"],
+  body[data-tab="quotes"] .tab[data-go="quotes"],
+  body[data-tab="partners"] .tab[data-go="partners"] { color: var(--text); font-weight: 700; border-bottom-color: var(--text); }
+  body[data-tab="home"] [data-sec="partners"],
+  body[data-tab="projects"] [data-sec]:not([data-sec="projects"]),
+  body[data-tab="quotes"] [data-sec]:not([data-sec="quotes"]),
+  body[data-tab="partners"] [data-sec]:not([data-sec="partners"]) { display: none; }
+  /* 한 화면 안의 구역: 제목 줄과 구역 사이 실선 */
+  .sec-head { display: flex; align-items: baseline; gap: var(--s-2); margin-bottom: var(--s-4); }
+  .sec-head h2 { margin: 0; font: var(--t-title); }
+  .sec-head .grow { flex: 1; }
+  /* 구역 제목 옆의 글자 버튼: 상자와 색 없이 글자만 */
+  .text-btn {
+    padding: 6px var(--s-2); margin-right: calc(var(--s-2) * -1); border: 0; border-radius: var(--r-sm); background: none;
+    color: var(--primary); font: 600 14px/1 var(--font); cursor: pointer; transition: color .12s, background .12s;
+  }
+  .text-btn:hover { color: var(--primary-hover); background: var(--primary-soft); }
+  .text-btn:not(:last-child) { margin-right: var(--s-2); }
+  .sec-rule { height: 0; margin: var(--s-10) 0 var(--s-8); border: 0; border-top: 1px solid var(--grey-300); }
+  .save-state { margin-right: var(--s-2); color: var(--danger); font: var(--t-small); }
+  [hidden] { display: none !important; }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+    border: 0; border-radius: var(--r-full); background: none; color: var(--text-weak); cursor: pointer;
+  }
+  .icon-btn:hover { background: var(--grey-200); color: var(--text); }
+  .page-tools { display: flex; justify-content: center; gap: var(--s-2); margin-top: var(--s-10); }
+  .link-btn {
+    padding: 8px 12px; border: 0; border-radius: var(--r-sm); background: none;
+    color: var(--text-weak); font: var(--t-small); cursor: pointer;
+  }
+  .link-btn:hover { background: var(--grey-200); color: var(--text-sub); }
+
+  /* 검색과 상태 칩 */
+  .list-filters { display: flex; align-items: center; gap: var(--s-4); margin-bottom: var(--s-4); flex-wrap: wrap; }
+  .list-filters input { width: 280px; border-color: transparent; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button {
+    height: 34px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-full);
+    background: var(--grey-200); color: var(--text-sub); font: 600 13px/1 var(--font); cursor: pointer;
+  }
+  .chips button b { margin-left: var(--s-1); font-weight: 600; color: var(--text-weak); }
+  .chips button.on { background: var(--grey-800); color: var(--white); }
+  .chips button.on b { color: var(--grey-400); }
+
+  /* 표 */
+  .qlist-wrap { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-card); }
+  .qlist { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .qlist th {
+    height: 44px; padding: 0 var(--s-5); text-align: left; white-space: nowrap;
+    color: var(--text-weak); font: var(--t-tiny); border-bottom: 1px solid var(--hairline);
+  }
+  .qlist td {
+    height: 60px; padding: 0 var(--s-5); border-bottom: 1px solid var(--hairline);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .qlist tbody tr:last-child td { border-bottom: 0; }
+  .qlist tbody tr { cursor: pointer; transition: background .1s; }
+  .qlist tbody tr:hover td { background: var(--grey-50); }
+  .qlist tbody tr:last-child td:first-child { border-bottom-left-radius: var(--r-lg); }
+  .qlist tbody tr:last-child td:last-child { border-bottom-right-radius: var(--r-lg); }
+  /* 줄 오른쪽, 표 바깥에 뜨는 아이콘 버튼 */
+  .qlist td.has-tools { position: relative; }
+  .side-tools {
+    position: absolute; left: 100%; top: 50%; transform: translateY(-50%);
+    display: flex; gap: 2px; padding-left: 10px; opacity: 0; pointer-events: none; transition: opacity .1s;
+  }
+  .qlist tbody tr:hover .side-tools, .side-tools:focus-within { opacity: 1; pointer-events: auto; }
+  .row-tool {
+    width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent;
+    color: var(--grey-500); cursor: pointer; display: grid; place-items: center;
+  }
+  .row-tool:hover { background: var(--grey-200); color: var(--text); }
+  .row-tool.del:hover { background: var(--danger-soft); color: var(--danger); }
+  .row-tool svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .qlist .muted { color: var(--grey-400); font-weight: 500; }
+  .qlist .c-date   { width: 160px; color: var(--text-weak); font-variant-numeric: tabular-nums; }
+  .qlist .c-client { width: 220px; font-weight: 600; }
+  .qlist .c-total  { width: 170px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .qlist .c-status { width: 144px; overflow: visible; text-align: center; }
+  .qlist .c-actions { width: 170px; text-align: right; overflow: visible; }
+  .qlist .c-name   { width: 190px; font-weight: 600; }
+  .qlist .c-person { width: 180px; }
+  .qlist .c-phone  { width: 160px; font-variant-numeric: tabular-nums; }
+  .qlist .c-tags   { width: 144px; }
+  .qlist .c-count  { width: 80px; text-align: right; color: var(--text-weak); font-variant-numeric: tabular-nums; }
+  .qlist .c-supply { width: 170px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .qlist .c-period { width: 160px; color: var(--text-weak); font-variant-numeric: tabular-nums; }
+  .qlist .c-paid   { width: 170px; text-align: right; color: var(--text-weak); font-variant-numeric: tabular-nums; }
+  .qlist .c-mail   { width: 230px; }
+  .qlist .c-tags   { overflow: visible; }
+  .qlist .c-paid.done { color: var(--green-600); font-weight: 600; }
+  .qlist .act {
+    height: 30px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent;
+    color: var(--text-weak); font: 600 13px/1 var(--font); cursor: pointer; opacity: 0;
+  }
+  .qlist tr:hover .act, .qlist .act:focus-visible { opacity: 1; }
+  .qlist .act:hover { background: var(--grey-200); color: var(--text); }
+  .qlist .act.del:hover { background: var(--danger-soft); color: var(--danger); }
+  /* 줄을 끌어 순서 바꾸기 */
+  .qlist tbody td:first-child { position: relative; }
+  .qlist th:first-child, .qlist td:first-child { padding-left: 36px; }
+  .qlist tbody tr[draggable="true"] td:first-child::before {
+    content: "⠿"; position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+    color: var(--grey-400); font-size: 14px; opacity: 0;
+  }
+  .qlist tbody tr[draggable="true"]:hover td:first-child::before { opacity: 1; }
+  .qlist tr.dragging { opacity: .35; }
+  .qlist tr.drop-above td { box-shadow: inset 0 2px 0 var(--primary); }
+  .qlist tr.drop-below td { box-shadow: inset 0 -2px 0 var(--primary); }
+  /* 합계의 끝자리를 맨 오른쪽 금액 열의 끝자리에 맞춤 (칸 안쪽 여백만큼 들여 씀) */
+  #projectCount, #listCount { margin-right: var(--s-5); font-variant-numeric: tabular-nums; }
+  .qlist .c-supply, .qlist .c-total { overflow: visible; }
+  .list-foot .link-btn { padding: 2px 8px; margin: -2px 0 -2px -8px; }
+  .list-empty { padding: 64px 0; margin: 0; text-align: center; color: var(--text-weak); }
+  .list-foot { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; margin: var(--s-4) 0 0;   /* 건수·합계는 오른쪽 끝, 되돌리기는 왼쪽 */ color: var(--text-weak); font: var(--t-small); }
+
+  /* ── 입력 창 (거래처 · 프로젝트) ──────────────────────── */
+  dialog.pd {
+    width: 480px; max-width: calc(100vw - 32px); padding: 0; border: 0; border-radius: var(--r-xl);
+    box-shadow: var(--shadow-pop); color: var(--text); font: var(--t-body);
+  }
+  dialog.pd.big { width: 860px; }
+  dialog.pd::backdrop { background: rgba(0, 12, 30, .4); }
+  .pd form { padding: var(--s-8); display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3) var(--s-3); }
+  .pd.big form { grid-template-columns: repeat(4, 1fr); }
+  .pd h2 { grid-column: 1 / -1; margin: 0 0 var(--s-2); font: var(--t-title); }
+  .pd label { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--text-weak); font: var(--t-tiny); }
+  .pd .wide { grid-column: 1 / -1; }
+  .pd .half { grid-column: span 2; }
+  .pd textarea { height: 76px; padding: 10px var(--s-3); resize: vertical; }
+  .pd .money { text-align: right; font-variant-numeric: tabular-nums; }
+  .pd .checks { display: flex; gap: var(--s-5); }
+  .pd .checks label { flex-direction: row; align-items: center; gap: 6px; color: var(--text-sub); font: var(--t-small); }
+  .pd .checks input { accent-color: var(--primary); }
+  .pd .foot { display: flex; gap: var(--s-2); margin-top: var(--s-4); }
+  .pd .foot .grow { flex: 1; }
+  .pd .foot .btn { height: var(--h-control); padding: 0 var(--s-5); border-radius: var(--r-md); }
+  .pd h3 {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 10px;
+    margin: var(--s-3) 0 0; padding-top: var(--s-5); border-top: 1px solid var(--border); font: var(--t-head);
+  }
+  .pd h3 small { color: var(--text-weak); font: var(--t-small); }
+  .sub { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+  .sub-row { display: grid; gap: 6px; align-items: center; }
+  .sub-row.payments    { grid-template-columns: 1fr 92px 124px 108px 146px 30px; }
+  .sub-row.purchases   { grid-template-columns: 1fr 124px 146px 30px; }
+  .sub-row.outsourcing { grid-template-columns: 1fr 124px 150px 146px 30px; }
+  .pd .sub-row input:not([type="checkbox"]), .pd .sub-row select { height: 38px; min-width: 0; padding: 0 10px; border-radius: var(--r-sm); font-size: 14px; }
+  .sub-row .x { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--grey-400); font-size: 16px; cursor: pointer; }
+  .sub-row .x:hover { background: var(--danger-soft); color: var(--danger); }
+  .sub-row .calc { color: var(--text-weak); font: var(--t-small); text-align: right; white-space: nowrap; }
+  .sub-empty { margin: 0; color: var(--grey-400); font: var(--t-small); }
+  .summary {
+    grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-4) var(--s-3);
+    margin-top: var(--s-5); padding: var(--s-5); background: var(--grey-50); border-radius: var(--r-lg);
+  }
+  .summary span { display: block; margin-bottom: 4px; color: var(--text-weak); font: var(--t-tiny); }
+  .summary b { font: 700 16px/1.3 var(--font); font-variant-numeric: tabular-nums; }
+  .summary .warn b { color: var(--danger); }
+
+  /* ── 견적서 To 칸에서 거래처 고르기 ───────────────────── */
+  .suggest {
+    position: fixed; z-index: 50; display: none; min-width: 280px; max-height: 300px; overflow: auto;
+    padding: 6px; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-pop);
+  }
+  .suggest button {
+    display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); width: 100%;
+    padding: 10px var(--s-3); border: 0; border-radius: var(--r-sm); background: none;
+    color: var(--grey-900); font: 600 14px/1.2 var(--font); cursor: pointer; text-align: left; white-space: nowrap;
+  }
+  .suggest button:hover { background: var(--grey-100); }
+  .suggest small { color: var(--text-weak); font: var(--t-small); }
+  @media screen {
+    .ed:hover, .date .date-text:hover { background: #f1f5fb; }
+    .ed:focus { background: #e8f0fe; box-shadow: inset 0 0 0 1px #8ab4f8; text-overflow: clip; }
+    .ed:empty::before { content: attr(data-ph); color: #c2c2c7; font-weight: 400; }
+    .parties .label.empty { opacity: .3; }
+  }
+
+  /* ── 인쇄: A4 한 장에 엑셀과 같은 배율로 ─────────────── */
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .stage { padding: 0; }
+    .page { box-shadow: none; margin: 0; zoom: 0.5764; min-height: 0; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .toolbar, .row-tools, .suggest, dialog, #listView, #partnersView, #projectsView, #loginView { display: none !important; }
+    .add { visibility: hidden; }
+    .parties .label.empty { visibility: hidden; }
+  }
+</style>
+</head>
+<body>
+<section class="login" id="loginView">
+  <form id="loginForm">
+    <img src="assets/logo-leimo.png" alt="LEIMO">
+    <label for="loginEmail">이메일</label>
+    <input type="email" id="loginEmail" autocomplete="username" required>
+    <label for="loginPassword">비밀번호</label>
+    <input type="password" id="loginPassword" autocomplete="current-password" required>
+    <button class="btn primary" id="loginSubmit">로그인</button>
+    <p class="error" id="loginError"></p>
+  </form>
+</section>
+
+<section class="list" id="listView">
+  <header class="list-head">
+    <img src="assets/logo-leimo.png" alt="LEIMO">
+    <img class="studio" src="assets/logo-design-studio.png" alt="Design Studio">
+    <span class="grow"></span>
+    <span class="save-state" id="listSave"></span>
+    <button class="icon-btn" id="btnLogout" title="로그아웃" aria-label="로그아웃" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+    </button>
+  </header>
+  <nav class="tabs">
+    <button class="tab" data-go="home">전체</button>
+    <button class="tab" data-go="projects">프로젝트</button>
+    <button class="tab" data-go="quotes">견적서</button>
+    <button class="tab" data-go="partners">거래처</button>
+  </nav>
+
+  <div data-sec="projects">
+  <div class="sec-head">
+    <h2>프로젝트</h2>
+    <span class="grow"></span>
+    <button class="text-btn" id="btnProjectNew">+ 새 프로젝트</button>
+  </div>
+  <div class="list-filters">
+    <input type="search" id="projectSearch" placeholder="프로젝트명, 거래처 검색">
+    <div class="chips" id="projectChips"></div>
+  </div>
+  <div class="qlist-wrap">
+    <table class="qlist">
+      <thead>
+        <tr>
+          <th>프로젝트명</th>
+          <th class="c-client">거래처</th>
+          <th class="c-period">수행기간</th>
+          <th class="c-status">상태</th>
+          <th class="c-supply">공급가</th>
+        </tr>
+      </thead>
+      <tbody id="jrows"></tbody>
+    </table>
+    <p class="list-empty" id="projectEmpty" hidden></p>
+  </div>
+  <p class="list-foot"><span id="projectCount"></span><span id="projectSave" hidden></span><button class="link-btn" id="projectOrderReset" hidden>기간순으로 되돌리기</button></p>
+
+  </div>
+  <hr class="sec-rule" data-sec="rule">
+  <div data-sec="quotes">
+  <div class="sec-head">
+    <h2>견적서</h2>
+    <span class="grow"></span>
+    <button class="text-btn" id="btnNew">+ 새 견적서</button>
+  </div>
+  <div class="list-filters">
+    <input type="search" id="search" placeholder="프로젝트명, 거래처 검색">
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="qlist-wrap">
+    <table class="qlist">
+      <thead>
+        <tr>
+          <th>프로젝트명</th>
+          <th class="c-client">거래처</th>
+          <th class="c-date">날짜</th>
+          <th class="c-status">상태</th>
+          <th class="c-total">합계 (VAT 포함)</th>
+        </tr>
+      </thead>
+      <tbody id="qrows"></tbody>
+    </table>
+    <p class="list-empty" id="listEmpty" hidden></p>
+  </div>
+  <p class="list-foot"><span id="listCount"></span><button class="link-btn" id="quoteOrderReset" hidden>날짜순으로 되돌리기</button></p>
+
+  </div>
+  <div data-sec="partners">
+  <div class="sec-head" id="secPartners">
+    <h2>거래처</h2>
+    <span class="grow"></span>
+    <button class="text-btn" id="btnPartnerNew">+ 새 거래처</button>
+  </div>
+  <div class="list-filters">
+    <input type="search" id="partnerSearch" placeholder="이름, 담당자, 메일 검색">
+  </div>
+  <div class="qlist-wrap">
+    <table class="qlist">
+      <thead>
+        <tr>
+          <th>거래처명</th>
+          <th class="c-person">담당자</th>
+          <th class="c-phone">연락처</th>
+          <th class="c-mail">메일</th>
+          <th class="c-count">견적서</th>
+          <th class="c-tags">구분</th>
+        </tr>
+      </thead>
+      <tbody id="prows"></tbody>
+    </table>
+    <p class="list-empty" id="partnerEmpty" hidden></p>
+  </div>
+  <p class="list-foot"><span id="partnerCount"></span><span id="partnerSave" hidden></span><button class="link-btn" id="partnerOrderReset" hidden>이름순으로 되돌리기</button></p>
+
+  </div>
+
+  <!-- 자주 쓰지 않는 기능 -->
+  <div class="page-tools" hidden>  <!-- 화면에서는 숨김. 기능은 남겨 두어 필요할 때 다시 꺼낼 수 있음 -->
+    <button class="link-btn" id="btnBackup" title="견적서·프로젝트·거래처를 파일 하나로 내려받기">전체 백업</button>
+    <button class="link-btn" id="btnLoad" title="저장해 둔 파일(.json) 가져오기">파일 불러오기</button>
+    <button class="link-btn" id="btnSample" title="화면을 미리 볼 수 있는 예시 내용 넣기 / 지우기">샘플 넣기</button>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+  </div>
+</section>
+<dialog class="pd big" id="projectDialog">
+  <form method="dialog" id="projectForm">
+    <h2 id="projectDialogTitle">프로젝트</h2>
+    <label class="wide">프로젝트명<input name="name" required autocomplete="off"></label>
+    <label class="half">거래처<select name="partnerId"></select></label>
+    <label>상태<select name="status"></select></label>
+    <label>결제단계<select name="paymentStage"></select></label>
+    <label>공급가 (VAT 별도)<input name="supply" class="money" inputmode="numeric" autocomplete="off"></label>
+    <label>시작일<input name="start" type="date"></label>
+    <label>종료일<input name="end" type="date"></label>
+    <label>위치<input name="location" autocomplete="off"></label>
+    <label class="wide">메모<textarea name="memo"></textarea></label>
+
+    <h3>입금 <small>받은 돈 · 금액은 공급가액 기준</small><button type="button" class="mini" data-add="payments">+ 입금</button></h3>
+    <div class="sub" id="sub-payments"></div>
+    <h3>매입 <small>프로젝트에 쓴 비용 · 공급가액 기준</small><button type="button" class="mini" data-add="purchases">+ 매입</button></h3>
+    <div class="sub" id="sub-purchases"></div>
+    <h3>외주 <small>세전 지급액 · 원천징수 3.3%</small><button type="button" class="mini" data-add="outsourcing">+ 외주</button></h3>
+    <div class="sub" id="sub-outsourcing"></div>
+
+    <div class="summary" id="projectSummary"></div>
+
+    <div class="wide foot">
+      <button type="button" class="btn danger" id="projectDelete">삭제</button>
+      <button type="button" class="btn" id="projectQuote">견적서 열기</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="projectCancel">취소</button>
+      <button class="btn primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="pd" id="partnerDialog">
+  <form method="dialog" id="partnerForm">
+    <h2 id="partnerDialogTitle">거래처</h2>
+    <label class="wide">이름 (회사명)<input name="name" required autocomplete="off"></label>
+    <label>담당자<input name="person" autocomplete="off"></label>
+    <label>직책<input name="position" autocomplete="off"></label>
+    <label>연락처<input name="phone" autocomplete="off"></label>
+    <label>메일<input name="email" type="email" autocomplete="off"></label>
+    <label class="wide">홈페이지<input name="url" autocomplete="off"></label>
+    <label class="wide">메모<textarea name="memo"></textarea></label>
+    <div class="wide checks">
+      <label><input type="checkbox" name="tagClient"> Client (발주처)</label>
+      <label><input type="checkbox" name="tagPartner"> Partner (협력사)</label>
+    </div>
+    <div class="wide foot">
+      <button type="button" class="btn danger" id="partnerDelete">삭제</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="partnerCancel">취소</button>
+      <button class="btn primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="editView">
+<div class="toolbar">
+  <button id="btnBack">← 목록</button>
+  <span class="sep"></span>
+  <select id="quoteStatus" title="진행 상태"></select>
+  <span class="sep"></span>
+  <button id="btnDup">복제</button>
+  <button id="btnSave">파일로 저장</button>
+  <button id="btnPrint" class="primary">인쇄 · PDF 저장</button>
+  <span class="status" id="status"></span>
+</div>
+<div class="stage">
+  <main class="page">
+    <div class="sheet">
+
+      <header class="head">
+        <div class="date" id="date"></div>
+        <div class="logos">
+          <img class="studio" src="assets/logo-design-studio.png" alt="Design Studio">
+          <img class="brand" src="assets/logo-leimo.png" alt="LEIMO">
+        </div>
+        <div class="biz">
+          <div id="bizNo"></div>
+          <div id="bizAddr"></div>
+        </div>
+        <h1 class="title" id="title"></h1>
+        <div class="head-gap"></div>
+      </header>
+
+      <table class="items">
+        <colgroup>
+          <col class="c-project"><col class="c-service"><col class="c-price">
+          <col class="c-number"><col class="c-unit"><col class="c-amount">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Project</th>
+            <th>Service</th>
+            <th>Unit price(₩)</th>
+            <th>Number</th>
+            <th></th>
+            <th class="amount">Amount(₩)</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="rule"></div>
+
+      <section class="parties" id="parties"></section>
+
+    </div>
+  </main>
+</div>
+</div>
+
+<script>
+/* 견적서 입력·계산·저장
+   - 종이 위의 글자를 눌러 바로 고칩니다.
+   - 내용은 브라우저에 자동 저장되고, 파일(.json)로 내보내거나 불러올 수 있습니다. */
+
+// ── 서버(Supabase) 연결 설정 ─────────────────────────────
+// 두 값을 채우면 로그인 후 서버에 저장하고, 비워 두면 이 PC의 브라우저에만 저장합니다.
+// 키는 반드시 publishable(또는 anon) 키만 넣습니다. secret / service_role 키는 절대 넣지 마세요.
+const SUPABASE_URL = "https://udfoczuoeqmhuzuzlglw.supabase.co";
+const SUPABASE_KEY = "sb_publishable__UrK6HtRN3uOTfH6aF4kEw_TzQISmfN";
+
+const DB_KEY = "leimo-quotes-v1";
+const MIGRATED_KEY = "leimo-server-migrated";   // 이 PC의 견적서를 서버로 올릴지 이미 물어봤는지
+const OLD_KEY = "leimo-quote-v1";     // 한 건만 저장하던 이전 방식
+const STATUSES = [["draft", "작성 중"], ["sent", "발송"], ["won", "수주"], ["lost", "실주"]];
+
+// 새 견적서의 빈 틀. 실제 회사·거래처 정보는 화면 파일에 넣지 않고 서버에만 둠
+// (화면 파일은 로그인 전에도 누구나 내려받을 수 있기 때문)
+const SAMPLE = {
+  status: "draft",
+  date: "",
+  title: "",
+  supplier: { bizNo: "", address: "", company: "", person: "", mobile: "", email: "" },
+  client: { company: "", person: "", mobile: "", email: "" },
+  groups: [{ project: "", category: "", items: [{ service: "", price: 0, qty: 1, unit: "건" }] }],
+  vatRate: 0.1,
+};
+// ── 도우미 ────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const pad = n => String(n).padStart(2, "0");
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fmt = n => Number(n).toLocaleString("ko-KR", { maximumFractionDigits: 2 });
+const parseNum = s => Number(String(s).replace(/[^\d.-]/g, "")) || 0;
+const str = v => (v == null ? "" : String(v));
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const uuid = () => crypto.randomUUID ? crypto.randomUUID()
+  : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+const PARTNER_TAGS = ["Client", "Partner"];
+function normPartner(p) {
+  return {
+    // Notion에서 온 번호(붙임표 없는 32자)는 표준 모양으로 바꿔 씀
+    id: str(p?.id).replace(/^([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/i, "$1-$2-$3-$4-$5").toLowerCase() || uuid(),
+    name: str(p?.name).trim(), person: str(p?.person), position: str(p?.position),
+    phone: str(p?.phone), email: str(p?.email), url: str(p?.url), memo: str(p?.memo),
+    tags: (Array.isArray(p?.tags) ? p.tags : []).filter(t => PARTNER_TAGS.includes(t)),
+    ...(Number.isFinite(p?.order) ? { order: p.order } : {}),
+    updatedAt: Number(p?.updatedAt) || Date.now(),
+  };
+}
+const asUuid = v => str(v).replace(/^([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/i, "$1-$2-$3-$4-$5").toLowerCase() || uuid();
+const P_STATUS = [["active", "진행 중"], ["awaiting", "정산 대기"], ["settled", "정산 완료"]];
+const STAGES = [["", "—"], ["single", "단일"], ["advance", "선금"], ["interim", "중도금"], ["balance", "잔금"]];
+const WITHHOLD = 0.033;                    // 외주 원천징수율 (소득세 3% + 지방소득세 0.3%)
+const KINDS = ["payments", "purchases", "outsourcing"];
+const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v);
+const oneOf = (list, v) => (list.some(([k]) => k === v) ? v : list[0][0]);
+// 입금·매입·외주 한 줄
+function normEntry(e) {
+  return {
+    id: asUuid(e?.id), name: str(e?.name), stage: oneOf(STAGES, str(e?.stage)),
+    amount: parseNum(e?.amount), vat: parseNum(e?.vat), paidOn: isDate(e?.paidOn) ? e.paidOn : "",
+  };
+}
+function normProject(p) {
+  const entries = a => (Array.isArray(a) ? a : []).map(normEntry);
+  return {
+    id: asUuid(p?.id), name: str(p?.name).trim(), partnerId: p?.partnerId ? asUuid(p.partnerId) : "", quoteId: str(p?.quoteId),
+    status: oneOf(P_STATUS, p?.status), paymentStage: oneOf(STAGES, str(p?.paymentStage)),
+    supply: parseNum(p?.supply), start: isDate(p?.start) ? p.start : "", end: isDate(p?.end) ? p.end : "",
+    location: str(p?.location), memo: str(p?.memo),
+    payments: entries(p?.payments), purchases: entries(p?.purchases), outsourcing: entries(p?.outsourcing),
+    createdAt: Number(p?.createdAt) || Date.now(), updatedAt: Number(p?.updatedAt) || Date.now(),
+    ...(Number.isFinite(p?.order) ? { order: p.order } : {}),
+  };
+}
+const newItem = () => ({ service: "", price: 0, qty: 1, unit: "건" });
+const newGroup = () => ({ project: "", note: "", category: "", items: [newItem()] });
+
+// 불러온 내용에 빠진 칸이 있어도 화면이 깨지지 않도록 모양을 맞춤
+function normalize(q) {
+  const party = p => ({ company: str(p?.company), person: str(p?.person), mobile: str(p?.mobile), email: str(p?.email) });
+  const groups = (Array.isArray(q?.groups) ? q.groups : []).map(g => ({
+    project: str(g?.project),
+    note: str(g?.note),
+    category: str(g?.category),
+    items: (Array.isArray(g?.items) ? g.items : []).map(it => ({
+      service: str(it?.service), price: parseNum(it?.price), qty: parseNum(it?.qty), unit: str(it?.unit),
+    })),
+  }));
+  if (q?.project && groups[0] && !groups[0].project) groups[0].project = str(q.project); // 이전 형식
+  return {
+    id: str(q?.id) || newId(),
+    status: STATUSES.some(([k]) => k === q?.status) ? q.status : "draft",
+    createdAt: Number(q?.createdAt) || Date.now(),
+    updatedAt: Number(q?.updatedAt) || Date.now(),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(q?.date) ? q.date : today(),
+    title: str(q?.title),
+    supplier: { bizNo: str(q?.supplier?.bizNo), address: str(q?.supplier?.address), ...party(q?.supplier) },
+    client: party(q?.client),
+    groups: groups.length ? groups : [newGroup()],
+    vatRate: Number.isFinite(q?.vatRate) ? q.vatRate : 0.1,
+    ...(Number.isFinite(q?.order) ? { order: q.order } : {}),          // 직접 정한 순서 (끌어서 옮긴 경우에만)
+  };
+}
+
+// ── 저장: 모든 견적서를 브라우저에 보관 ─────────────────────
+function loadDb() {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (Array.isArray(d?.quotes)) return {
+        quotes: d.quotes.map(normalize),
+        partners: (Array.isArray(d.partners) ? d.partners : []).map(normPartner),
+        projects: (Array.isArray(d.projects) ? d.projects : []).map(normProject),
+      };
+    }
+    const old = localStorage.getItem(OLD_KEY);        // 이전에 작성하던 한 건을 목록으로 옮김
+    if (old) return { quotes: [normalize(JSON.parse(old))], partners: [], projects: [] };
+  } catch {}
+  return { quotes: [], partners: [], projects: [] };
+}const clock = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function setStatus(text) {
+  $("status").textContent = text;
+  $("listSave").textContent = /저장됨|불러옴|저장 중/.test(text) ? "" : text;   // 첫 화면에는 문제가 있을 때만 표시
+  $("partnerSave").textContent = text;
+  $("projectSave").textContent = text;
+}
+function persist() {
+  let local = true;
+  try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch { local = false; }
+  if (sb && signedIn) scheduleSync();
+  else setStatus(local ? `이 PC에 저장됨 ${clock()}` : "자동 저장 안 됨");
+}
+function save() {
+  if (quote) quote.updatedAt = Date.now();
+  persist();
+}
+
+// ── 서버 저장: 바뀐 견적서만 골라 잠시 뒤에 한꺼번에 올림 ────────
+const sb = (SUPABASE_URL && SUPABASE_KEY && window.supabase)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+let signedIn = false;
+let syncTimer = null, syncing = false, syncFailed = false;
+
+const rowOf = q => ({
+  id: q.id, status: q.status, quote_date: q.date, title: q.title,
+  client_company: q.client.company, total: quoteTotal(q), data: q,
+  created_at: new Date(q.createdAt).toISOString(), updated_at: new Date(q.updatedAt).toISOString(),
+});
+let hasPartnerOrderCol = false;            // 서버의 거래처 표에 순서 칸(sort_order)이 있는지
+const partnerRow = p => ({
+  id: p.id, name: p.name, contact_person: p.person, position: p.position, phone: p.phone,
+  email: p.email, url: p.url, memo: p.memo, tags: p.tags, updated_at: new Date(p.updatedAt).toISOString(),
+  ...(hasPartnerOrderCol ? { sort_order: p.order ?? null } : {}),
+});
+const partnerFromRow = r => normPartner({ ...r, person: r.contact_person, updatedAt: Date.parse(r.updated_at), order: r.sort_order ?? undefined });
+// 서버와 맞추는 표들. synced = id → 서버에 마지막으로 올린 내용
+let hasOrderCol = false;                   // 서버의 프로젝트 표에 순서 칸(sort_order)이 있는지
+const projectRow = p => ({
+  id: p.id, name: p.name, status: p.status, payment_stage: p.paymentStage || null,
+  partner_id: db.partners.some(x => x.id === p.partnerId) ? p.partnerId : null,
+  quote_id: db.quotes.some(x => x.id === p.quoteId) ? p.quoteId : null,
+  supply_amount: Math.round(p.supply), period_start: p.start || null, period_end: p.end || null,
+  location: p.location, memo: p.memo,
+  ...(hasOrderCol ? { sort_order: p.order ?? null } : {}),
+  created_at: new Date(p.createdAt).toISOString(), updated_at: new Date(p.updatedAt).toISOString(),
+});
+const entryRow = withStage => e => ({
+  id: e.id, project_id: e.projectId, name: e.name, amount: Math.round(e.amount), paid_on: e.paidOn || null,
+  ...(withStage ? { stage: e.stage || null, vat: Math.round(e.vat) } : {}),
+});
+const entriesOf = kind => () => db.projects.flatMap(p => p[kind].map(e => ({ ...e, projectId: p.id })));
+// 순서가 중요: 거래처·견적서 → 프로젝트 → 그 안의 입금·매입·외주
+const TABLES = [
+  { name: "quotes",      list: () => db.quotes,          row: rowOf,           synced: new Map() },
+  { name: "partners",    list: () => db.partners,        row: partnerRow,      synced: new Map() },
+  { name: "projects",    list: () => db.projects,        row: projectRow,      synced: new Map() },
+  { name: "payments",    list: entriesOf("payments"),    row: entryRow(true),  synced: new Map() },
+  { name: "purchases",   list: entriesOf("purchases"),   row: entryRow(false), synced: new Map() },
+  { name: "outsourcing", list: entriesOf("outsourcing"), row: entryRow(false), synced: new Map() },
+];function scheduleSync(delay = 700) {
+  setStatus("저장 중…");
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(flush, delay);
+}
+async function flush() {
+  clearTimeout(syncTimer);
+  syncTimer = null;
+  if (syncing) { scheduleSync(); return; }
+  syncing = true;
+  try {
+    for (const t of TABLES) {
+      const items = t.list();
+      const changed = items
+        .map(it => [it.id, JSON.stringify(it)])
+        .filter(([id, text]) => t.synced.get(id) !== text);
+      const gone = [...t.synced.keys()].filter(id => !items.some(it => it.id === id));
+      if (changed.length) {
+        const { error } = await sb.from(t.name).upsert(changed.map(([, text]) => t.row(JSON.parse(text))));
+        if (error) throw error;
+        changed.forEach(([id, text]) => t.synced.set(id, text));
+      }
+      if (gone.length) {
+        const { error } = await sb.from(t.name).delete().in("id", gone);
+        if (error) throw error;
+        gone.forEach(id => t.synced.delete(id));
+      }
+    }    syncFailed = false;
+    if (!syncTimer) setStatus(`서버에 저장됨 ${clock()}`);
+  } catch (e) {
+    console.error("서버 저장 실패", e);
+    syncFailed = true;
+    setStatus("서버 저장 실패 · 다시 시도 중");
+    syncTimer = setTimeout(flush, 5000);
+  } finally {
+    syncing = false;
+  }
+}
+// 아직 서버에 올라가지 않은 내용이 있으면 창을 닫기 전에 알림
+addEventListener("beforeunload", e => {
+  if (sb && signedIn && (syncTimer || syncing || syncFailed)) { e.preventDefault(); e.returnValue = ""; }
+});
+const db = loadDb();
+let quote = null;                          // 지금 편집 화면에 열려 있는 견적서
+let live = { amounts: [], labels: [] };   // 입력할 때마다 다시 계산해 줄 칸들
+
+// ── 직접 입력되는 칸 만들기 ─────────────────────────────
+function bind(node, obj, key, { ph = "", num = false, multiline = false, enterNewline = false } = {}) {
+  node.classList.add("ed");
+  node.setAttribute("contenteditable", "plaintext-only");
+  if (node.contentEditable !== "plaintext-only") node.setAttribute("contenteditable", "true");
+  node.spellcheck = false;
+  node.dataset.ph = ph;
+
+  const show = () => { node.textContent = num ? (obj[key] ? fmt(obj[key]) : "") : str(obj[key]); };
+  show();
+
+  node.addEventListener("focus", () => {
+    if (!num) return;
+    node.textContent = obj[key] ? String(obj[key]) : "";   // 고칠 때는 쉼표 없는 숫자로
+    getSelection().selectAllChildren(node);
+  });
+  node.addEventListener("input", () => {
+    const raw = node.textContent.replace(/ /g, " ");
+    if (!raw.trim() && node.firstChild) node.textContent = "";   // 비우면 안내 글자가 다시 보이게
+    obj[key] = num ? parseNum(raw) : (multiline ? raw.trim() : raw.replace(/\s*\n\s*/g, " ").trim());
+    changed();
+  });
+  node.addEventListener("blur", show);
+  node.addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    if (multiline && (e.shiftKey || enterNewline)) return; // 제목은 Shift+Enter, 비고는 Enter로 줄바꿈
+    e.preventDefault();
+    node.blur();
+  });
+  return node;
+}
+
+function tools(buttons) {
+  const box = el("div", "row-tools");
+  buttons.forEach(([text, title, fn, cls]) => {
+    const b = el("button", cls, text);
+    b.type = "button"; b.title = title; b.tabIndex = -1;
+    b.addEventListener("click", fn);
+    box.append(b);
+  });
+  return box;
+}
+
+// ── 계산: 입력 중에는 화면을 다시 그리지 않고 숫자만 갱신 ───
+function recalc() {
+  let subtotal = 0;
+  live.amounts.forEach(({ item, node }) => {
+    const amount = item.price * item.qty;
+    subtotal += amount;
+    node.textContent = amount ? fmt(Math.round(amount)) : "";
+  });
+  const vat = Math.floor(subtotal * quote.vatRate);
+  $("sumSubtotal").textContent = fmt(subtotal);
+  $("sumVat").textContent = fmt(vat);
+  $("sumTotal").textContent = fmt(subtotal + vat);
+  live.labels.forEach(({ node, obj, key }) => node.classList.toggle("empty", !obj[key]));
+  document.title = quote.title || "견적서";
+}
+function changed() { recalc(); save(); }
+
+// ── 화면 그리기 ────────────────────────────────────────
+function render(focus) {
+  const q = quote;
+  live = { amounts: [], labels: [] };
+
+  // 날짜: 누르면 달력이 열림
+  const [y, m, d] = q.date.split("-").map(Number);
+  const dateText = el("span", "date-text", `${y} / ${m} / ${d}`);
+  dateText.title = "날짜 바꾸기";
+  const dateInput = el("input");
+  dateInput.type = "date"; dateInput.value = q.date; dateInput.tabIndex = -1;
+  dateText.addEventListener("click", () => {
+    try { dateInput.showPicker(); } catch { dateInput.focus(); }
+  });
+  dateInput.addEventListener("change", () => {
+    if (!dateInput.value) return;
+    q.date = dateInput.value;
+    const [yy, mm, dd] = q.date.split("-").map(Number);
+    dateText.textContent = `${yy} / ${mm} / ${dd}`;
+    save();
+  });
+  $("date").replaceChildren(dateText, dateInput);
+
+  $("bizNo").replaceChildren("사업번호 : ", bind(el("span"), q.supplier, "bizNo", { ph: "000-00-00000" }));
+  $("bizAddr").replaceChildren(bind(el("span"), q.supplier, "address", { ph: "주소" }));
+  $("title").replaceChildren(bind(el("span"), q, "title", { ph: "견적서 제목", multiline: true }));
+
+  // 견적 표
+  const tbody = $("rows");
+  tbody.replaceChildren();
+  const td = cls => el("td", cls);
+
+  q.groups.forEach((g, gi) => {
+    const head = el("tr", "group");
+    head.dataset.g = gi;
+    const last = td();
+    last.append(tools([
+      ["↑", "분류를 위로", () => moveGroup(gi, -1)],
+      ["↓", "분류를 아래로", () => moveGroup(gi, 1)],
+      ["×", "분류 삭제", () => removeGroup(gi), "del"],
+    ]));
+    head.append(
+      bind(td("project"), g, "project", { ph: gi === 0 ? "프로젝트명" : "" }),
+      bind(td("category"), g, "category", { ph: "분류" }),
+      td(), td(), td(), last);
+    tbody.append(head);
+
+    // 비고 칸: 첫 항목 줄에서 시작해 그 분류의 마지막(빈 줄)까지 세로로 이어짐
+    const note = bind(td("note"), g, "note",
+      { ph: gi === 0 ? "비고 (참고 내용)" : "", multiline: true, enterNewline: true });
+    note.rowSpan = g.items.length + 1;
+
+    g.items.forEach((it, ii) => {
+      const tr = el("tr", "item");
+      tr.dataset.g = gi; tr.dataset.i = ii;
+      const amount = td("num amount");
+      const amountText = el("span");
+      amount.append(amountText, tools([
+        ["↑", "위로", () => moveItem(gi, ii, -1)],
+        ["↓", "아래로", () => moveItem(gi, ii, 1)],
+        ["×", "항목 삭제", () => removeItem(gi, ii), "del"],
+      ]));
+      live.amounts.push({ item: it, node: amountText });
+      if (ii === 0) tr.append(note);
+      tr.append(
+        bind(td("service"), it, "service", { ph: "항목" }),
+        bind(td("num"), it, "price", { ph: "단가", num: true }),
+        bind(td("num"), it, "qty", { ph: "수량", num: true }),
+        bind(td("unit"), it, "unit", { ph: "단위" }),
+        amount);
+      tbody.append(tr);
+    });
+
+    // 분류 사이의 빈 줄(엑셀의 빈 행) 자리에 추가 버튼을 둠 — 인쇄에는 안 나옴
+    const spacer = el("tr", "spacer");
+    const adds = td("adds");
+    const addItemBtn = el("button", "add", "+ 항목");
+    addItemBtn.type = "button";
+    addItemBtn.addEventListener("click", () => addItem(gi));
+    adds.append(addItemBtn);
+    if (gi === q.groups.length - 1) {
+      const addGroupBtn = el("button", "add", "+ 분류");
+      addGroupBtn.type = "button";
+      addGroupBtn.addEventListener("click", addGroup);
+      adds.append(addGroupBtn);
+    }
+    if (!g.items.length) spacer.append(note);
+    spacer.append(adds, td(), td(), td(), td());
+    tbody.append(spacer);
+  });
+
+  // 합계 3줄
+  const sumRow = (cls, label, id) => {
+    const tr = el("tr", `sum ${cls}`);
+    const wonCell = td("won num");
+    const money = el("div", "money");
+    const value = el("span");
+    value.id = id;
+    money.append(el("span", "", "₩"), value);
+    wonCell.append(money);
+    tr.append(td(), td(), td(), el("td", "label", label), td("unit"), wonCell);
+    tbody.append(tr);
+  };
+  sumRow("subtotal", "Subtotal", "sumSubtotal");
+  sumRow("vat", `VAT ${Math.round(q.vatRate * 100)}%`, "sumVat");
+  sumRow("total", "TOTAL", "sumTotal");
+
+  // From / To: 엑셀의 6개 열 위치 그대로 (라벨은 1·4열, 값은 2·6열, 모두 오른쪽 정렬)
+  const p = $("parties");
+  p.replaceChildren();
+  const line = (key, labelA, labelB, ph, { cls = "", valueCls = "value", optional = false } = {}) => {
+    const mk = (label, obj) => {
+      const l = el("div", `label ${cls}`.trim(), label);
+      if (optional) live.labels.push({ node: l, obj, key });
+      const v = bind(el("div", `${valueCls} ${cls}`.trim()), obj, key, { ph });
+      if (obj === q.client && key === "company") attachPartnerPicker(v);
+      return [l, v];
+    };
+    const [la, va] = mk(labelA, q.supplier);
+    const [lb, vb] = mk(labelB, q.client);
+    p.append(la, va, el("div", cls), lb, el("div", cls), vb);
+  };
+  line("company", "From", "To", "회사명", { cls: "band" });
+  p.append(el("div", "gap"));
+  line("person", "", "", "담당자", { valueCls: "name" });
+  p.append(el("div", "gap"));
+  line("mobile", "Mobile", "Mobile", "연락처", { optional: true });
+  line("email", "E-Mail", "E-Mail", "이메일", { optional: true });
+
+  recalc();
+  if (focus) tbody.querySelector(focus)?.focus();
+}
+
+// ── 줄 추가 / 삭제 / 이동 ───────────────────────────────
+function commit(focus) { render(focus); save(); }
+
+function addItem(gi) {
+  quote.groups[gi].items.push(newItem());
+  commit(`tr.item[data-g="${gi}"][data-i="${quote.groups[gi].items.length - 1}"] .service`);
+}
+function removeItem(gi, ii) {
+  quote.groups[gi].items.splice(ii, 1);
+  commit();
+}
+function moveItem(gi, ii, dir) {
+  const items = quote.groups[gi].items, to = ii + dir;
+  if (to < 0 || to >= items.length) return;
+  [items[ii], items[to]] = [items[to], items[ii]];
+  commit();
+}
+function addGroup() {
+  quote.groups.push(newGroup());
+  commit(`tr.group[data-g="${quote.groups.length - 1}"] .category`);
+}
+function removeGroup(gi) {
+  const g = quote.groups[gi];
+  const filled = g.items.some(it => it.service || it.price);
+  if (filled && !confirm(`"${g.category || "이 분류"}"와 그 안의 항목 ${g.items.length}개를 삭제할까요?`)) return;
+  quote.groups.splice(gi, 1);
+  if (!quote.groups.length) quote.groups.push(newGroup());
+  commit();
+}
+function moveGroup(gi, dir) {
+  const groups = quote.groups, to = gi + dir;
+  if (to < 0 || to >= groups.length) return;
+  // 프로젝트명은 표의 첫 줄에 남도록 자리를 유지
+  [groups[gi].project, groups[to].project] = [groups[to].project, groups[gi].project];
+  [groups[gi].note, groups[to].note] = [groups[to].note, groups[gi].note];
+  [groups[gi], groups[to]] = [groups[to], groups[gi]];
+  commit();
+}
+
+// ── 파일 내려받기 / 합계 ────────────────────────────────
+function download(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  const a = el("a");
+  a.href = url; a.download = name.replace(/[\\/:*?"<>|]/g, " ").trim();
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function quoteSubtotal(q) {
+  return q.groups.reduce((s, g) => s + g.items.reduce((t, it) => t + it.price * it.qty, 0), 0);
+}
+function quoteTotal(q) {
+  const sub = quoteSubtotal(q);
+  return sub + Math.floor(sub * q.vatRate);
+}function fillStatus(select, value) {
+  if (!select.options.length) STATUSES.forEach(([k, label]) => select.add(new Option(label, k)));
+  select.value = value;
+  select.dataset.status = value;
+}
+
+// ── 목록 순서: 기본은 날짜순, 줄을 끌어 옮기면 그때부터 직접 정한 순서 ──
+const BY_DATE = {
+  quotes:   (a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt,
+  projects: (a, b) => (b.start || "").localeCompare(a.start || "") || b.createdAt - a.createdAt,   // 기간 없는 것은 아래로
+  partners: (a, b) => a.name.localeCompare(b.name, "ko"),
+};
+const isManual = kind => db[kind].some(x => x.order != null);
+function sorted(kind, list = db[kind]) {
+  // 직접 정한 순서에서는 새로 만든 것(순서 값 없음)이 맨 위로
+  const manual = (a, b) => (a.order ?? -1e9) - (b.order ?? -1e9) || (b.createdAt || 0) - (a.createdAt || 0);
+  return [...list].sort(isManual(kind) ? manual : BY_DATE[kind]);
+}
+const redraw = kind => ({ quotes: renderList, projects: renderProjects, partners: renderPartners })[kind]();
+let orderWarned = false;
+function moveRow(kind, id, targetId, after) {
+  const full = sorted(kind);
+  const item = full.splice(full.findIndex(x => x.id === id), 1)[0];
+  full.splice(full.findIndex(x => x.id === targetId) + (after ? 1 : 0), 0, item);
+  full.forEach((x, i) => { x.order = i; });
+  persist();
+  redraw(kind);
+  const local = (kind === "projects" && !hasOrderCol) || (kind === "partners" && !hasPartnerOrderCol);
+  if (local && sb && signedIn && !orderWarned) {
+    orderWarned = true;
+    alert((kind === "partners" ? "거래처" : "프로젝트") + " 순서는 지금 이 PC에만 기억됩니다.\n서버에도 저장하려면 Supabase에서 안내받은 SQL 한 줄을 실행한 뒤 새로고침해 주세요.");
+  }
+}
+function resetOrder(kind) {
+  db[kind].forEach(x => { delete x.order; });
+  persist();
+  redraw(kind);
+}
+let dragging = null;
+const clearDrop = () => document.querySelectorAll(".drop-above, .drop-below").forEach(e => e.classList.remove("drop-above", "drop-below"));
+function dragRow(tr, kind, item) {
+  tr.draggable = true;
+  const ok = () => dragging && dragging.kind === kind && dragging.id !== item.id;
+  tr.addEventListener("dragstart", e => {
+    dragging = { kind, id: item.id };
+    tr.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", item.id);
+  });
+  tr.addEventListener("dragend", () => { dragging = null; tr.classList.remove("dragging"); clearDrop(); });
+  tr.addEventListener("dragover", e => {
+    if (!ok()) return;
+    e.preventDefault();
+    const r = tr.getBoundingClientRect();
+    clearDrop();
+    tr.classList.add(e.clientY > r.top + r.height / 2 ? "drop-below" : "drop-above");
+  });
+  tr.addEventListener("drop", e => {
+    if (!ok()) return;
+    e.preventDefault();
+    moveRow(kind, dragging.id, item.id, tr.classList.contains("drop-below"));
+  });
+}
+
+// 줄 오른쪽, 표 바깥에 뜨는 복제·삭제 아이콘
+function sideTools(lastCell, onDup, onDel) {
+  const tool = (cls, label, svg, run) => {
+    const b = el("button", cls);
+    b.type = "button"; b.title = label; b.setAttribute("aria-label", label);
+    b.innerHTML = `<svg viewBox="0 0 24 24">${svg}</svg>`;
+    b.addEventListener("click", run);
+    return b;
+  };
+  const tools = el("div", "side-tools");
+  tools.append(
+    tool("row-tool", "복제", '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>', onDup),
+    tool("row-tool del", "삭제", '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', onDel));
+  lastCell.classList.add("has-tools");
+  lastCell.append(tools);
+}
+
+// ── 목록 화면 ──────────────────────────────────────────
+// 태그는 여러 개를 함께 켤 수 있음. 하나도 켜지 않은 상태가 '전체'
+const isOn = (f, k) => (k === "all" ? f.status.size === 0 : f.status.has(k));
+const pass = (f, status) => f.status.size === 0 || f.status.has(status);
+function toggleTag(f, k) {
+  if (k === "all") f.status.clear();
+  else if (!f.status.delete(k)) f.status.add(k);
+}
+const filter = { text: "", status: new Set(["draft"]) };          // 처음에는 '작성 중'만
+
+function renderList() {
+  const text = filter.text.trim().toLowerCase();
+  const matchText = q => !text || `${q.client.company} ${q.title} ${q.client.person}`.toLowerCase().includes(text);
+  const pool = db.quotes.filter(matchText);
+  const shown = sorted("quotes", pool.filter(q => pass(filter, q.status)));
+  $("quoteOrderReset").hidden = !isManual("quotes");
+
+  // 상태별 건수 칩
+  const chips = $("chips");
+  chips.replaceChildren();
+  [["all", "전체"], ...STATUSES].forEach(([k, label]) => {
+    const n = k === "all" ? pool.length : pool.filter(q => q.status === k).length;
+    const b = el("button", isOn(filter, k) ? "on" : "", label);
+    b.type = "button";
+    b.append(el("b", "", String(n)));
+    b.addEventListener("click", () => { toggleTag(filter, k); renderList(); });
+    chips.append(b);
+  });
+
+  const tbody = $("qrows");
+  tbody.replaceChildren();
+  shown.forEach(q => {
+    const tr = el("tr");
+    const cell = (cls, value, fallback) => {
+      const c = el("td", cls, value || fallback);
+      if (!value) c.classList.add("muted");
+      c.title = value || "";
+      return c;
+    };
+    const st = el("select");
+    fillStatus(st, q.status);
+    st.addEventListener("change", () => { q.status = st.value; q.updatedAt = Date.now(); persist(); renderList(); offerProject(q); });
+    const stCell = el("td", "c-status");
+    stCell.append(st);
+
+    const total = cell("c-total", `₩ ${fmt(quoteTotal(q))}`);
+    sideTools(total, () => duplicateQuote(q), () => deleteQuote(q));
+    const title = cell("", q.title, "프로젝트명 없음");
+    title.style.fontWeight = 600;
+    tr.append(
+      title,
+      cell("c-client", q.client.company, "거래처 없음"),
+      cell("c-date", q.date.replaceAll("-", ".")),
+      stCell, total);
+    dragRow(tr, "quotes", q);
+    tr.addEventListener("click", e => { if (!e.target.closest("select, button")) openEditor(q); });
+    tbody.append(tr);
+  });
+
+  const empty = $("listEmpty");
+  empty.hidden = shown.length > 0;
+  empty.textContent = db.quotes.length ? "조건에 맞는 견적서가 없습니다." : "아직 견적서가 없습니다. '+ 새 견적서'로 시작해 보세요.";
+  const sum = shown.reduce((s, q) => s + quoteTotal(q), 0);
+  $("listCount").textContent = shown.length ? `${shown.length}건 · 합계 ₩ ${fmt(sum)}` : "";
+}
+
+function createQuote() {
+  // 공급자(우리 회사) 정보는 가장 최근에 고친 견적서에서 가져옴
+  const latest = [...db.quotes].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const q = normalize({ supplier: latest ? latest.supplier : SAMPLE.supplier, vatRate: latest?.vatRate });
+  db.quotes.push(q);
+  persist();
+  openEditor(q);
+  $("title").querySelector(".ed")?.focus();
+}
+function duplicateQuote(src) {
+  const q = normalize({ ...clone(src), id: "", status: "draft", date: today(), createdAt: 0, updatedAt: 0 });
+  db.quotes.push(q);
+  persist();
+  openEditor(q);
+}
+function deleteQuote(q) {
+  const name = [q.client.company, q.title].filter(Boolean).join(" · ") || "이 견적서";
+  if (!confirm(`"${name}"을(를) 삭제할까요?\n삭제하면 되돌릴 수 없습니다.`)) return;
+  db.quotes.splice(db.quotes.indexOf(q), 1);
+  db.projects.forEach(p => { if (p.quoteId === q.id) p.quoteId = ""; });
+  persist();
+  renderList();
+}
+
+// ── 거래처 화면 ────────────────────────────────────────
+let partnerFilter = "";
+let editingPartner = null;                 // 입력 창에 열려 있는 거래처 (새로 만들 때는 null)
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+function renderPartners() {
+  const text = partnerFilter.trim().toLowerCase();
+  const shown = sorted("partners", db.partners
+    .filter(p => !text || `${p.name} ${p.person} ${p.email} ${p.memo}`.toLowerCase().includes(text)));
+  $("partnerOrderReset").hidden = !isManual("partners");
+  const tbody = $("prows");
+  tbody.replaceChildren();
+  shown.forEach(p => {
+    const tr = el("tr");
+    const cell = (cls, value) => { const c = el("td", cls, value); c.title = value; return c; };
+    const tags = el("td", "c-tags");
+    p.tags.forEach(t => tags.append(el("span", t === "Partner" ? "tag partner" : "tag", t)));
+    const count = db.quotes.filter(q => sameName(q.client.company, p.name)).length;
+    sideTools(tags, () => duplicatePartner(p), () => deletePartner(p));
+    const name = cell("", p.name);
+    name.style.fontWeight = 600;
+    tr.append(
+      name,
+      cell("c-person", [p.person, p.position].filter(Boolean).join(" ")),
+      cell("c-phone", p.phone),
+      cell("c-mail", p.email),
+      cell("c-count", count ? `${count}건` : ""),
+      tags);
+    tr.addEventListener("click", e => { if (!e.target.closest("button")) openPartner(p); });
+    dragRow(tr, "partners", p);
+    tbody.append(tr);
+  });
+  const empty = $("partnerEmpty");
+  empty.hidden = shown.length > 0;
+  empty.textContent = db.partners.length ? "조건에 맞는 거래처가 없습니다." : "아직 거래처가 없습니다. '+ 새 거래처'로 시작해 보세요.";
+  $("partnerCount").textContent = shown.length ? `${shown.length}곳` : "";
+}
+function duplicatePartner(src) {
+  const p = normPartner({ ...clone(src), id: "", name: `${src.name} (복사)`, createdAt: 0, updatedAt: 0 });
+  db.partners.push(p);
+  persist();
+  renderPartners();
+  openPartner(p);
+}
+function deletePartner(p) {
+  if (!confirm(`"${p.name}"을(를) 거래처에서 삭제할까요?\n이미 만든 견적서의 내용은 그대로 남습니다.`)) return false;
+  db.partners.splice(db.partners.indexOf(p), 1);
+  db.projects.forEach(j => { if (j.partnerId === p.id) j.partnerId = ""; });
+  persist();
+  renderPartners();
+  renderProjects();
+  return true;
+}
+function openPartner(p) {
+  editingPartner = p;
+  const f = $("partnerForm").elements;
+  const v = p || normPartner({});
+  ["name", "person", "position", "phone", "email", "url", "memo"].forEach(k => { f[k].value = v[k]; });
+  f.tagClient.checked = p ? v.tags.includes("Client") : true;
+  f.tagPartner.checked = v.tags.includes("Partner");
+  $("partnerDialogTitle").textContent = p ? "거래처 수정" : "새 거래처";
+  $("partnerDelete").hidden = !p;
+  $("partnerDialog").showModal();
+  if (!p) f.name.focus();
+}
+$("partnerForm").addEventListener("submit", () => {
+  const f = $("partnerForm").elements;
+  const p = editingPartner || normPartner({});
+  ["name", "person", "position", "phone", "email", "url", "memo"].forEach(k => { p[k] = f[k].value.trim(); });
+  p.tags = [f.tagClient.checked && "Client", f.tagPartner.checked && "Partner"].filter(Boolean);
+  p.updatedAt = Date.now();
+  if (!editingPartner) db.partners.push(p);
+  persist();
+  renderPartners();
+  renderProjects();
+});
+$("partnerCancel").addEventListener("click", () => $("partnerDialog").close());
+$("partnerDelete").addEventListener("click", () => {
+  if (deletePartner(editingPartner)) $("partnerDialog").close();
+});
+$("btnPartnerNew").addEventListener("click", () => openPartner(null));
+$("partnerSearch").addEventListener("input", e => { partnerFilter = e.target.value; renderPartners(); });
+// 탭: 마지막으로 보던 탭을 기억해 둠
+const TAB_KEY = "leimo-tab";
+function setTab(tab) {
+  document.body.dataset.tab = tab;
+  try { localStorage.setItem(TAB_KEY, tab); } catch {}
+  scrollTo(0, 0);
+}
+let savedTab = "home";
+try { savedTab = localStorage.getItem(TAB_KEY) || "home"; } catch {}
+document.body.dataset.tab = ["home", "projects", "quotes", "partners"].includes(savedTab) ? savedTab : "home";
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => setTab(b.dataset.go)));
+// ── 프로젝트 화면 ──────────────────────────────────────
+const projectFilter = { text: "", status: new Set(["active"]) };  // 처음에는 '진행 중'만
+const sum = (list, f = e => e.amount) => list.reduce((s, e) => s + f(e), 0);
+const won = n => `₩ ${fmt(Math.round(n))}`;
+const partnerName = id => db.partners.find(x => x.id === id)?.name || "";
+const withheld = e => Math.floor(e.amount * WITHHOLD);
+const period = p => !p.start ? "" :
+  p.start.replaceAll("-", ".") + (p.end && p.end !== p.start ? ` ~ ${p.end.slice(5).replace("-", ".")}` : "");
+function projectDays(p) {
+  if (!p.start) return 0;
+  const days = Math.round((Date.parse(p.end || p.start) - Date.parse(p.start)) / 86400000) + 1;
+  return Math.max(1, days);
+}
+
+function renderProjects() {
+  const text = projectFilter.text.trim().toLowerCase();
+  const pool = db.projects.filter(p => !text || `${p.name} ${partnerName(p.partnerId)}`.toLowerCase().includes(text));
+  const shown = sorted("projects", pool.filter(p => pass(projectFilter, p.status)));
+  $("projectOrderReset").hidden = !isManual("projects");
+
+  const chips = $("projectChips");
+  chips.replaceChildren();
+  [["all", "전체"], ...P_STATUS].forEach(([k, label]) => {
+    const n = k === "all" ? pool.length : pool.filter(p => p.status === k).length;
+    const b = el("button", isOn(projectFilter, k) ? "on" : "", label);
+    b.type = "button";
+    b.append(el("b", "", String(n)));
+    b.addEventListener("click", () => { toggleTag(projectFilter, k); renderProjects(); });
+    chips.append(b);
+  });
+
+  const tbody = $("jrows");
+  tbody.replaceChildren();
+  shown.forEach(p => {
+    const tr = el("tr");
+    const cell = (cls, value, fallback = "") => {
+      const c = el("td", cls, value || fallback);
+      if (!value) c.classList.add("muted");
+      c.title = value || "";
+      return c;
+    };
+    const st = el("select");
+    P_STATUS.forEach(([k, label]) => st.add(new Option(label, k)));
+    st.value = p.status; st.dataset.status = p.status;
+    st.addEventListener("change", () => { p.status = st.value; p.updatedAt = Date.now(); persist(); renderProjects(); });
+    const stCell = el("td", "c-status");
+    stCell.append(st);
+    const supply = cell("c-supply", p.supply ? won(p.supply) : "");
+    sideTools(supply, () => duplicateProject(p), () => deleteProject(p));
+    const name = cell("", p.name, "이름 없음");
+    name.style.fontWeight = 600;
+    tr.append(name, cell("c-client", partnerName(p.partnerId), "거래처 없음"),
+      cell("c-period", p.start ? `${p.start.replaceAll("-", ".")} ~` : "", "기간 없음"), stCell, supply);
+    tr.addEventListener("click", e => { if (!e.target.closest("select, button")) openProject(p); });
+    dragRow(tr, "projects", p);
+    tbody.append(tr);
+  });
+  const empty = $("projectEmpty");
+  empty.hidden = shown.length > 0;
+  empty.textContent = db.projects.length ? "조건에 맞는 프로젝트가 없습니다."
+    : "아직 프로젝트가 없습니다. 견적서를 '수주'로 바꾸거나 '+ 새 프로젝트'로 시작해 보세요.";
+  $("projectCount").textContent = shown.length ? `${shown.length}건 · 공급가 합계 ${won(sum(shown, p => p.supply))}` : "";
+}
+
+// 복제: 기본 정보만 가져오고 입금·매입·외주 내역과 견적서 연결은 비움
+function duplicateProject(src) {
+  const p = normProject({ ...clone(src), id: "", name: `${src.name} (복사)`, status: "active", quoteId: "",
+    payments: [], purchases: [], outsourcing: [], createdAt: 0, updatedAt: 0 });
+  delete p.order;
+  db.projects.push(p);
+  persist();
+  renderProjects();
+  openProject(p);
+}
+function deleteProject(p) {
+  if (!confirm(`"${p.name}" 프로젝트를 삭제할까요?\n입금·매입·외주 내역도 함께 삭제되며 되돌릴 수 없습니다.`)) return false;
+  db.projects.splice(db.projects.indexOf(p), 1);
+  persist();
+  renderProjects();
+  return true;
+}
+
+// 입력 창: 복사본(pj)을 고치다가 '저장'을 눌러야 실제로 반영됨
+let pjEditing = null, pj = null;
+function openProject(p, preset) {
+  pjEditing = p;
+  pj = p ? clone(p) : normProject(preset || {});
+  const f = $("projectForm").elements;
+  const fill = (select, list) => { if (!select.options.length) list.forEach(([k, label]) => select.add(new Option(label, k))); };
+  fill(f.status, P_STATUS);
+  fill(f.paymentStage, STAGES);
+  f.partnerId.replaceChildren(new Option("(없음)", ""),
+    ...[...db.partners].sort((a, b) => a.name.localeCompare(b.name, "ko")).map(x => new Option(x.name, x.id)));
+  ["name", "partnerId", "status", "paymentStage", "start", "end", "location", "memo"].forEach(k => { f[k].value = pj[k]; });
+  f.supply.value = pj.supply ? fmt(pj.supply) : "";
+  $("projectDialogTitle").textContent = p ? "프로젝트" : "새 프로젝트";
+  $("projectDelete").hidden = !p;
+  $("projectQuote").hidden = !db.quotes.some(q => q.id === pj.quoteId);
+  KINDS.forEach(renderSub);
+  renderSummary();
+  $("projectDialog").showModal();
+}
+function moneyInput(obj, key, after) {
+  const input = el("input", "money");
+  input.inputMode = "numeric"; input.autocomplete = "off";
+  const show = () => { input.value = obj[key] ? fmt(obj[key]) : ""; };
+  show();
+  input.addEventListener("input", () => { obj[key] = parseNum(input.value); after?.(); });
+  input.addEventListener("blur", show);
+  input.show = show;
+  return input;
+}
+function renderSub(kind) {
+  const box = $(`sub-${kind}`);
+  box.replaceChildren();
+  if (!pj[kind].length) box.append(el("p", "sub-empty", "없음"));
+  pj[kind].forEach((e, i) => {
+    const row = el("div", `sub-row ${kind}`);
+    const name = el("input");
+    name.value = e.name; name.placeholder = "항목명"; name.autocomplete = "off";
+    name.addEventListener("input", () => { e.name = name.value; });
+    const date = el("input");
+    date.type = "date"; date.value = e.paidOn; date.title = "결제일";
+    date.addEventListener("input", () => { e.paidOn = date.value; });
+    const x = el("button", "x", "×");
+    x.type = "button"; x.title = "삭제";
+    x.addEventListener("click", () => { pj[kind].splice(i, 1); renderSub(kind); renderSummary(); });
+
+    if (kind === "payments") {
+      const stage = el("select");
+      STAGES.forEach(([k, label]) => stage.add(new Option(label, k)));
+      stage.value = e.stage;
+      stage.addEventListener("input", () => { e.stage = stage.value; });
+      const vat = moneyInput(e, "vat");
+      vat.placeholder = "부가세";
+      const amount = moneyInput(e, "amount", () => { e.vat = Math.floor(e.amount * 0.1); vat.show(); });   // 부가세는 10%로 자동, 고칠 수 있음
+      amount.placeholder = "금액";
+      row.append(name, stage, amount, vat, date, x);
+    } else if (kind === "outsourcing") {
+      const calc = el("span", "calc");
+      const showCalc = () => { calc.textContent = e.amount ? `실지급 ${fmt(e.amount - withheld(e))}` : ""; };
+      showCalc();
+      const amount = moneyInput(e, "amount", showCalc);
+      amount.placeholder = "세전 금액";
+      row.append(name, amount, calc, date, x);
+    } else {
+      const amount = moneyInput(e, "amount");
+      amount.placeholder = "금액";
+      row.append(name, amount, date, x);
+    }
+    box.append(row);
+  });
+}
+function renderSummary() {
+  const received = sum(pj.payments), buy = sum(pj.purchases), out = sum(pj.outsourcing);
+  const tax = sum(pj.outsourcing, withheld);
+  const profit = pj.supply - buy - out;
+  const days = projectDays(pj);
+  const due = pj.supply - received;
+  const items = [
+    ["공급가", won(pj.supply)], ["부가세 10%", won(Math.floor(pj.supply * 0.1))],
+    ["입금 합계", won(received)], ["미수금", won(Math.max(0, due)), due > 0 && received > 0],
+    ["매입 합계", won(buy)], ["외주비 (세전)", won(out)],
+    ["원천징수 3.3%", won(tax)], ["외주 실지급액", won(out - tax)],
+    ["순이익 (공급가 − 매입 − 외주)", won(profit), profit < 0], ["수행일수", days ? `${days}일` : "—"],
+    ["일 단가 (순이익 ÷ 일수)", days ? won(profit / days) : "—"], ["입금 부가세 합계", won(sum(pj.payments, e => e.vat))],
+  ];
+  $("projectSummary").replaceChildren(...items.map(([label, value, warn]) => {
+    const d = el("div", warn ? "warn" : "");
+    d.append(el("span", "", label), el("b", "", value));
+    return d;
+  }));
+}
+$("projectForm").addEventListener("input", () => {
+  const f = $("projectForm").elements;
+  ["name", "partnerId", "status", "paymentStage", "start", "end", "location", "memo"].forEach(k => { pj[k] = f[k].value; });
+  pj.supply = parseNum(f.supply.value);
+  renderSummary();
+});
+$("projectForm").elements.supply.addEventListener("blur", e => { e.target.value = pj.supply ? fmt(pj.supply) : ""; });
+$("projectForm").querySelectorAll("[data-add]").forEach(b => b.addEventListener("click", () => {
+  const kind = b.dataset.add;
+  pj[kind].push(normEntry({}));
+  renderSub(kind);
+  $(`sub-${kind}`).lastElementChild.querySelector("input").focus();
+}));
+$("projectForm").addEventListener("submit", () => {
+  const p = normProject(pj);
+  KINDS.forEach(k => { p[k] = p[k].filter(e => e.name.trim() || e.amount); });   // 빈 줄은 버림
+  p.updatedAt = Date.now();
+  if (pjEditing) Object.assign(pjEditing, p); else db.projects.push(p);
+  persist();
+  renderProjects();
+});
+$("projectCancel").addEventListener("click", () => $("projectDialog").close());
+$("projectDelete").addEventListener("click", () => {
+  if (deleteProject(pjEditing)) $("projectDialog").close();
+});
+$("projectQuote").addEventListener("click", () => {
+  const q = db.quotes.find(x => x.id === pj.quoteId);
+  $("projectDialog").close();
+  if (q) openEditor(q);
+});
+$("partnerOrderReset").addEventListener("click", () => resetOrder("partners"));
+$("projectOrderReset").addEventListener("click", () => resetOrder("projects"));
+$("quoteOrderReset").addEventListener("click", () => resetOrder("quotes"));
+$("btnProjectNew").addEventListener("click", () => openProject(null));
+$("projectSearch").addEventListener("input", e => { projectFilter.text = e.target.value; renderProjects(); });
+
+// 견적서를 '수주'로 바꾸면 그 내용으로 프로젝트를 만들지 물어봄
+function offerProject(q) {
+  if (q.status !== "won" || db.projects.some(p => p.quoteId === q.id)) return;
+  if (!confirm(`"${q.title || "이 견적서"}"로 프로젝트를 만들까요?\n거래처와 공급가(${won(quoteSubtotal(q))})가 자동으로 들어갑니다.`)) return;
+  let partner = db.partners.find(x => sameName(x.name, q.client.company));
+  if (!partner && q.client.company.trim()) {          // 거래처에 없는 회사면 함께 추가
+    partner = normPartner({ name: q.client.company, person: q.client.person, phone: q.client.mobile, email: q.client.email, tags: ["Client"] });
+    db.partners.push(partner);
+  }
+  const p = normProject({ name: q.title, partnerId: partner?.id, quoteId: q.id, supply: quoteSubtotal(q) });
+  db.projects.push(p);
+  persist();
+  showProjects();
+  openProject(p);
+}
+// 견적서의 To 회사명 칸: 누르거나 입력하면 거래처를 골라 담당자·연락처·메일까지 한 번에 채움
+const suggest = el("div", "suggest");
+document.body.append(suggest);
+function attachPartnerPicker(node) {
+  const open = () => {
+    const text = node.textContent.trim().toLowerCase();
+    const exact = db.partners.some(p => p.name.toLowerCase() === text);
+    const matches = db.partners
+      .filter(p => exact || !text || p.name.toLowerCase().includes(text))   // 이미 고른 상태면 전체를 보여 줌
+      .sort((a, b) => a.name.localeCompare(b.name, "ko"))
+      .slice(0, 30);
+    suggest.replaceChildren();
+    matches.forEach(p => {
+      const b = el("button", "", p.name);
+      b.type = "button";
+      b.append(el("small", "", [p.person, p.position].filter(Boolean).join(" ")));
+      b.addEventListener("mousedown", e => {
+        e.preventDefault();
+        Object.assign(quote.client, {
+          company: p.name, person: [p.person, p.position].filter(Boolean).join(" "), mobile: p.phone, email: p.email,
+        });
+        suggest.style.display = "none";
+        node.blur();
+        commit();
+      });
+      suggest.append(b);
+    });
+    if (!matches.length) { suggest.style.display = "none"; return; }
+    const r = node.getBoundingClientRect();
+    suggest.style.display = "block";
+    suggest.style.top = `${r.bottom + 4}px`;
+    suggest.style.right = `${Math.max(8, document.documentElement.clientWidth - r.right)}px`;
+  };
+  node.addEventListener("focus", open);
+  node.addEventListener("input", open);
+  node.addEventListener("blur", () => { suggest.style.display = "none"; });
+}
+addEventListener("scroll", () => { suggest.style.display = "none"; }, true);
+
+// ── 샘플 내용: 화면을 미리 보기 위한 예시. 번호가 정해져 있어 한 번에 지울 수 있음 ──
+const sid = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const isSample = x => x.id.startsWith("sample-") || x.id.startsWith("00000000-0000-4000-8000-");
+const hasSample = () => [...db.quotes, ...db.partners, ...db.projects].some(isSample);
+function sampleData() {
+  const supplier = ([...db.quotes].sort((a, b) => b.updatedAt - a.updatedAt)[0] || SAMPLE).supplier;
+  const partners = [
+    { id: sid(1), name: "[샘플] 노을전자",   person: "김하늘", position: "과장", phone: "010-1234-0001", email: "sky@example.com",   tags: ["Client"] },
+    { id: sid(2), name: "[샘플] 푸른숲재단", person: "박나무", position: "팀장", phone: "010-1234-0002", email: "tree@example.com",  tags: ["Client"] },
+    { id: sid(3), name: "[샘플] 모아기획",   person: "이모아", position: "대리", phone: "010-1234-0003", email: "moa@example.com",   tags: ["Client"] },
+    { id: sid(4), name: "[샘플] 소리공방",   person: "정소리", position: "실장", phone: "010-1234-0004", email: "sound@example.com", tags: ["Partner"], memo: "사운드 · 성우 녹음" },
+  ].map(normPartner);
+  const quote = (n, date, status, title, partner, groups) => normalize({
+    id: `sample-${n}`, date, status, title, supplier,
+    client: { company: partner.name, person: `${partner.person} ${partner.position}`, mobile: partner.phone, email: partner.email },
+    groups: groups.map(([category, items], i) => ({
+      project: i === 0 ? title.replace(/ 견적서$/, "") : "", category,
+      items: items.map(([service, price, qty = 1, unit = "건"]) => ({ service, price, qty, unit })),
+    })),
+  });
+  const quotes = [
+    quote(1, "2026-12-07", "draft", "신제품 런칭 영상 제작 견적서", partners[0],
+      [["기획", [["영상 기획 및 구성안", 500000], ["스토리보드", 400000]]],
+       ["제작", [["모션그래픽 제작", 3500000], ["종합편집", 800000], ["사운드 BGM, SFX", 300000]]]]),
+    quote(2, "2026-12-03", "sent", "연간 보고서 인포그래픽 견적서", partners[1],
+      [["디자인", [["인포그래픽 디자인", 250000, 12, "장"], ["표지 및 내지 레이아웃", 900000]]]]),
+    quote(3, "2026-11-26", "sent", "행사 오프닝 타이틀 견적서", partners[2],
+      [["제작", [["타이틀 모션그래픽", 1800000], ["LED 화면 규격 변환", 200000, 2, "종"]]]]),
+    quote(4, "2026-11-12", "won", "브랜드 소개 영상 제작 견적서", partners[0],
+      [["기획", [["영상 기획 및 구성안", 600000]]],
+       ["제작", [["2D 모션그래픽", 4200000], ["성우 - 국문", 400000], ["종합편집", 800000]]]]),
+    quote(5, "2026-10-28", "lost", "홍보 리플릿 디자인 견적서", partners[2],
+      [["디자인", [["3단 리플릿 디자인", 700000], ["인쇄 감리", 150000]]]]),
+  ];
+  const entry = (n, name, amount, paidOn, stage = "") => ({ id: sid(n), name, amount, paidOn, stage, vat: Math.floor(amount * 0.1) });
+  const projects = [
+    { id: sid(11), name: "노을전자 - 브랜드 소개 영상", partnerId: sid(1), quoteId: "sample-4", status: "active", paymentStage: "advance",
+      supply: 6000000, start: "2026-11-16", end: "2026-12-18",
+      payments: [entry(21, "선금 50%", 3000000, "2026-11-17", "advance")],
+      outsourcing: [entry(22, "성우 녹음 (소리공방)", 400000, "2026-12-02")] },
+    { id: sid(12), name: "푸른숲재단 - 캠페인 포스터", partnerId: sid(2), status: "active", paymentStage: "single",
+      supply: 1800000, start: "2026-12-01", end: "2026-12-12" },
+    { id: sid(13), name: "모아기획 - 송년 행사 영상", partnerId: sid(3), status: "awaiting", paymentStage: "single",
+      supply: 2500000, start: "2026-11-20", end: "2026-11-28",
+      purchases: [entry(23, "스톡 영상 라이선스", 180000, "2026-11-21")] },
+    { id: sid(14), name: "노을전자 - 전시 부스 그래픽", partnerId: sid(1), status: "settled", paymentStage: "balance",
+      supply: 3200000, start: "2026-10-05", end: "2026-10-23",
+      payments: [entry(24, "선금", 1600000, "2026-10-06", "advance"), entry(25, "잔금", 1600000, "2026-10-30", "balance")],
+      purchases: [entry(26, "시안 출력", 120000, "2026-10-15")],
+      outsourcing: [entry(27, "3D 모델링", 500000, "2026-10-20")] },
+  ].map(normProject);
+  return { quotes, partners, projects };
+}
+$("btnSample").addEventListener("click", () => {
+  if (hasSample()) {
+    if (!confirm("샘플 견적서·프로젝트·거래처를 모두 지울까요?\n직접 만든 내용은 그대로 남습니다.")) return;
+    ["quotes", "partners", "projects"].forEach(key => { db[key] = db[key].filter(x => !isSample(x)); });
+  } else {
+    const s = sampleData();
+    ["quotes", "partners", "projects"].forEach(key => db[key].push(...s[key]));
+  }
+  persist();
+  showList(false);
+});
+
+// ── 화면 전환: 주소 끝의 #q=번호 로 어떤 견적서를 보는지 기억 ───
+function setHash(h) {
+  if (location.protocol === "data:") return;          // 미리보기 창에서는 주소를 바꿀 수 없음
+  if ((location.hash || "#") !== h) location.hash = h === "#" ? "" : h;
+}
+function showProjects() {                  // 프로젝트는 첫 화면 위쪽 구역에 있음
+  if (!["home", "projects"].includes(document.body.dataset.tab)) setTab("projects");
+  if (document.body.dataset.view !== "list") showList(); else renderProjects();
+}function showPartners() {                  // 거래처는 첫 화면 아래쪽 구역에 있음
+  if (document.body.dataset.view !== "list") showList(); else renderPartners();
+}function openEditor(q, push = true) {
+  quote = q;
+  document.body.dataset.view = "edit";
+  fillStatus($("quoteStatus"), q.status);
+  render();
+  fit();
+  scrollTo(0, 0);
+  if (push) setHash(`#q=${q.id}`);
+}
+function showList(push = true) {
+  document.activeElement?.blur();
+  quote = null;
+  document.body.dataset.view = "list";
+  document.title = "LEIMO";
+  renderProjects();
+  renderList();
+  renderPartners();
+  $("btnSample").textContent = hasSample() ? "샘플 지우기" : "샘플 넣기";
+  scrollTo(0, 0);
+  if (push) setHash("#");
+}
+function route() {
+  if (sb && !signedIn) return;            // 로그인 전에는 화면을 열지 않음
+  const m = location.hash.match(/^#q=(.+)$/);
+  const q = m && db.quotes.find(x => x.id === decodeURIComponent(m[1]));
+  const view = document.body.dataset.view;
+  if (q) { if (view !== "edit" || quote !== q) openEditor(q, false); }
+  else if (view !== "list") showList(false);
+}
+addEventListener("hashchange", route);
+
+// ── 버튼 ───────────────────────────────────────────────
+$("btnNew").addEventListener("click", createQuote);
+$("search").addEventListener("input", e => { filter.text = e.target.value; renderList(); });
+$("btnBackup").addEventListener("click", () =>
+  download(`견적서 전체 백업 (${today()}).json`, { app: "leimo-quotes", exportedAt: new Date().toISOString(), quotes: db.quotes, partners: db.partners, projects: db.projects }));
+
+$("btnLoad").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (Array.isArray(data?.quotes) || Array.isArray(data?.partners) || Array.isArray(data?.projects)) {
+      // 전체 백업: 같은 견적서는 백업 내용으로 바꾸고, 없는 것은 추가
+      let added = 0, replaced = 0;
+      (data.quotes || []).map(normalize).forEach(q => {
+        const i = db.quotes.findIndex(x => x.id === q.id);
+        if (i >= 0) { db.quotes[i] = q; replaced++; } else { db.quotes.push(q); added++; }
+      });
+      // 거래처: 같은 것은 파일 내용으로 바꾸고, 이름이 같은 거래처가 이미 있으면 건너뜀
+      let pAdded = 0, pReplaced = 0, pSkipped = 0;
+      (Array.isArray(data.partners) ? data.partners : []).map(normPartner).forEach(p => {
+        const i = db.partners.findIndex(x => x.id === p.id);
+        if (i >= 0) { db.partners[i] = p; pReplaced++; }
+        else if (db.partners.some(x => sameName(x.name, p.name))) pSkipped++;
+        else { db.partners.push(p); pAdded++; }
+      });
+      const orphan = (Array.isArray(data.projects) ? data.projects : []).map(normProject)
+        .filter(j => j.partnerId && !db.partners.some(x => x.id === j.partnerId)).length;
+      let jAdded = 0, jReplaced = 0;
+      (Array.isArray(data.projects) ? data.projects : []).map(normProject).forEach(j => {
+        const i = db.projects.findIndex(x => x.id === j.id);
+        if (i >= 0) { db.projects[i] = j; jReplaced++; } else { db.projects.push(j); jAdded++; }
+      });
+      persist();
+      showList(false);
+      alert(`파일을 불러왔습니다.\n견적서: 추가 ${added}건, 덮어씀 ${replaced}건\n거래처: 추가 ${pAdded}곳, 덮어씀 ${pReplaced}곳, 이름이 같아 건너뜀 ${pSkipped}곳\n프로젝트: 추가 ${jAdded}건, 덮어씀 ${jReplaced}건`
+        + (orphan ? `\n\n거래처를 찾지 못한 프로젝트가 ${orphan}건 있습니다. 거래처 파일을 불러온 뒤 이 파일을 다시 불러와 주세요.` : ""));
+    } else if (Array.isArray(data?.groups)) {
+      const q = normalize({ ...data, id: "" });       // 한 건짜리 파일은 새 견적서로 추가
+      db.quotes.push(q);
+      persist();
+      openEditor(q);
+    } else {
+      throw new Error("형식");
+    }
+  } catch {
+    alert("이 파일은 불러올 수 없습니다. 이 화면에서 저장한 .json 파일인지 확인해 주세요.");
+  }
+});
+
+$("btnBack").addEventListener("click", () => showList());
+$("btnDup").addEventListener("click", () => duplicateQuote(quote));
+$("quoteStatus").addEventListener("change", e => {
+  quote.status = e.target.value;
+  e.target.dataset.status = quote.status;
+  save();
+  offerProject(quote);
+});
+$("btnPrint").addEventListener("click", () => { document.activeElement?.blur(); window.print(); });
+$("btnSave").addEventListener("click", () => download(`${quote.title || "견적서"} (${quote.date}).json`, quote));
+// 화면이 종이보다 좁으면 종이 전체를 비율대로 축소
+function fit() {
+  const pageW = 1377, margin = 32;
+  const scale = Math.min(1, (window.innerWidth - margin) / pageW);
+  document.documentElement.style.setProperty("--fit", scale.toFixed(4));
+}
+
+// ── 로그인 / 시작 ──────────────────────────────────────
+function showLogin(message = "") {
+  document.body.dataset.view = "login";
+  document.title = "로그인";
+  $("loginError").textContent = message;
+}
+async function enter() {
+  hasOrderCol = !(await sb.from("projects").select("sort_order").limit(1)).error;
+  hasPartnerOrderCol = !(await sb.from("partners").select("sort_order").limit(1)).error;
+  const names = ["quotes", "partners", "projects", "payments", "purchases", "outsourcing"];
+  const res = await Promise.all(names.map(n => sb.from(n).select("*")));
+  const bad = res.find(r => r.error);
+  if (bad) { showLogin(`서버에서 내용을 불러오지 못했습니다. (${bad.error.message})`); return; }
+  signedIn = true;
+  const [qr, pr, jr, ...kids] = res.map(r => r.data);
+  const local = { quotes: db.quotes, partners: db.partners, projects: db.projects };
+
+  db.quotes = qr.map(r => normalize({ ...r.data, id: r.id, status: r.status }));
+  db.partners = pr.map(partnerFromRow);
+  const entries = (rows, id) => rows.filter(x => x.project_id === id)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .map(x => ({ id: x.id, name: x.name, stage: x.stage, amount: x.amount, vat: x.vat, paidOn: x.paid_on }));
+  db.projects = jr.map(r => normProject({
+    id: r.id, name: r.name, partnerId: r.partner_id, quoteId: r.quote_id, status: r.status,
+    paymentStage: r.payment_stage, supply: r.supply_amount, start: r.period_start, end: r.period_end,
+    location: r.location, memo: r.memo, createdAt: Date.parse(r.created_at), updatedAt: Date.parse(r.updated_at),
+    order: r.sort_order ?? undefined,
+    payments: entries(kids[0], r.id), purchases: entries(kids[1], r.id), outsourcing: entries(kids[2], r.id),
+  }));
+  // 지금 서버에 있는 모습을 기억해 두고, 이후 달라진 것만 올림
+  TABLES.forEach(t => { t.synced.clear(); t.list().forEach(it => t.synced.set(it.id, JSON.stringify(it))); });
+
+  // 서버를 처음 쓰는 PC라면, 여기에만 있던 내용을 올릴지 한 번 물어봄
+  let asked = true, added = 0;
+  try { asked = !!localStorage.getItem(MIGRATED_KEY); } catch {}
+  if (!asked) {
+    const only = key => local[key].filter(x => !db[key].some(y => y.id === x.id));
+    const extra = { quotes: only("quotes"), partners: only("partners"), projects: only("projects") };
+    added = extra.quotes.length + extra.partners.length + extra.projects.length;
+    if (added && confirm(`이 PC에만 저장돼 있던 견적서 ${extra.quotes.length}건, 거래처 ${extra.partners.length}곳, 프로젝트 ${extra.projects.length}건을 서버로 올릴까요?\n(취소하면 서버에 있는 내용만 보입니다.)`)) {
+      Object.keys(extra).forEach(key => db[key].push(...extra[key]));
+    } else added = 0;
+    try { localStorage.setItem(MIGRATED_KEY, "1"); } catch {}
+  }
+
+  $("btnLogout").hidden = false;
+  document.body.dataset.view = "";
+  setStatus(`서버에서 불러옴 ${clock()}`);
+  if (added) persist();
+  route();
+}$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const button = $("loginSubmit");
+  button.disabled = true;
+  $("loginError").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPassword").value });
+  button.disabled = false;
+  if (error) { $("loginError").textContent = "이메일 또는 비밀번호를 확인해 주세요."; return; }
+  $("loginPassword").value = "";
+  await enter();
+});
+$("btnLogout").addEventListener("click", async () => {
+  if (syncTimer || syncFailed) await flush();
+  if (syncFailed && !confirm("서버에 올라가지 않은 변경 내용이 있습니다. 그래도 로그아웃할까요?")) return;
+  await sb.auth.signOut();
+  location.reload();
+});
+
+async function start() {
+  if (!sb) {                       // 서버 설정 전: 이 PC에만 저장
+    route();
+    if (SUPABASE_URL && !window.supabase) setStatus("서버에 연결하지 못함 · 이 PC에만 저장");
+    return;
+  }
+  const { data } = await sb.auth.getSession();
+  if (data.session) await enter(); else showLogin();
+}
+
+addEventListener("resize", fit);
+start();
+</script>
+</body>
+</html>
