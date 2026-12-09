@@ -159,7 +159,9 @@
   .row-tools button {
     width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px;
     background: #ececef; color: #666; font: 400 12px/1 var(--font); cursor: pointer;
+    display: grid; place-items: center;
   }
+  .row-tools button svg { width: 10px; height: 10px; display: block; }
   .row-tools button:hover { background: #dcdce2; color: #111; }
   .row-tools button.del:hover { background: #ffe1e1; color: #d40000; }
   .add {
@@ -541,6 +543,21 @@
   /* 합계의 끝자리를 맨 오른쪽 금액 열의 끝자리에 맞춤 (칸 안쪽 여백만큼 들여 씀) */
   #projectCount, #listCount { margin-right: var(--s-5); font-variant-numeric: tabular-nums; }
   .qlist .c-supply, .qlist .c-total { overflow: visible; }
+  /* 좁은 창: 고정 폭 열을 줄여 첫 열(프로젝트 이름)이 접히지 않게 함. 더 좁으면 날짜 열을 숨김 */
+  @media (max-width: 980px) {
+    .qlist .c-client { width: 150px; }
+    .qlist .c-date, .qlist .c-period { width: 124px; }
+    .qlist .c-status { width: 104px; }
+    .qlist .c-supply, .qlist .c-total { width: 136px; }
+  }
+  /* 표 오른쪽 바깥에 뜨는 복제·삭제: 바깥 자리가 없는 창에서는 줄 안쪽 오른쪽 끝에 겹쳐 띄움 (가로 스크롤 방지) */
+  @media (max-width: 1320px) {
+    .qlist .side-tools { left: auto; right: 6px; padding: 0 2px; background: var(--surface); border-radius: var(--r-sm); box-shadow: -12px 0 12px var(--surface); }
+  }
+  @media (max-width: 720px) {
+    .qlist .c-date, .qlist .c-period { display: none; }
+    .qlist .c-client { width: 110px; }
+  }
   /* 표 아래 왼쪽의 '+ 새 …' 버튼: 글자 시작이 표 첫 칸의 글자 시작과 맞음 */
   .list-foot .text-btn { position: relative; margin: -6px 0 -6px 14px; padding-left: 22px; }   /* + 는 글자 왼쪽 바깥에 두고, 글자가 표의 글자와 맞음 */
   .list-foot .text-btn .plus { position: absolute; left: 8px; }
@@ -659,6 +676,33 @@
     .add { visibility: hidden; }
     .parties .label.empty { visibility: hidden; }
   }
+  /* 휴대폰 */
+  @media (max-width: 560px) {
+    .list { padding: 0 var(--s-4) 64px; }
+    .list-top { padding-top: var(--s-5); margin-bottom: var(--s-6); }
+    .tabs { gap: var(--s-5); }
+    .qlist .c-client { display: none; }
+    .qlist .c-status { width: 92px; }
+    .qlist .c-supply, .qlist .c-total { width: 124px; }
+    .qlist th, .qlist td { padding-left: var(--s-3); padding-right: var(--s-3); }
+    .qlist th:first-child, .qlist td:first-child { padding-left: var(--s-4); }
+    .list-foot .text-btn { margin-left: -6px; }
+    #projectCount, #listCount { margin-right: var(--s-3); }
+    .list-filters #projectYear, .list-filters #quoteYear { margin-right: var(--s-3); }
+    .find { margin-right: 5px; }
+    .find:focus-within input, .find input:not(:placeholder-shown) { width: 150px; }
+    .pcards { grid-template-columns: 1fr; }
+    .pcard { min-height: 0; }
+    dialog.pd { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+    .pd form, .pd.big form { padding: var(--s-5); grid-template-columns: 1fr 1fr; }
+    .pd.big form > .half, .pd.big form > .wide { grid-column: 1 / -1; }
+    .sub-row, .sub-row.payments, .sub-row.purchases { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 6px 0; border-top: 1px solid var(--border); }
+    .sub-row > :first-child, .sub-row.payments > :first-child, .sub-row.purchases > :first-child { grid-column: 1 / -1; }
+    .sub-row > :last-child { justify-self: end; }
+    .s-groups { grid-template-columns: 1fr; }
+    .pd.big form > label { grid-column: span 1; }
+    .pd.big form > label.half, .pd.big form > label.wide { grid-column: 1 / -1; }
+  }
 </style>
 </head>
 <body>
@@ -699,7 +743,7 @@
   <div class="sec-head">
     <h2>프로젝트</h2>
     <span class="grow"></span>
-    <div class="find"><input type="search" id="projectSearch" placeholder="프로젝트명, 거래처 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
+    <div class="find"><input type="search" id="projectSearch" placeholder="프로젝트, 클라이언트 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
   </div>
   <div class="list-filters">
     <div class="chips" id="projectChips"></div>
@@ -709,8 +753,8 @@
     <table class="qlist">
       <thead>
         <tr>
-          <th data-sort="name">프로젝트명</th>
-          <th class="c-client" data-sort="client">거래처</th>
+          <th data-sort="name">프로젝트</th>
+          <th class="c-client" data-sort="client">클라이언트</th>
           <th class="c-period" data-sort="period">수행기간</th>
           <th class="c-status" data-sort="status">상태</th>
           <th class="c-supply" data-sort="amount">공급가</th>
@@ -728,7 +772,7 @@
   <div class="sec-head">
     <h2>견적서</h2>
     <span class="grow"></span>
-    <div class="find"><input type="search" id="search" placeholder="프로젝트명, 거래처 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
+    <div class="find"><input type="search" id="search" placeholder="프로젝트, 클라이언트 검색"><button type="button" class="find-btn" title="검색" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
   </div>
   <div class="list-filters">
     <div class="chips" id="chips"></div>
@@ -738,8 +782,8 @@
     <table class="qlist">
       <thead>
         <tr>
-          <th data-sort="name">프로젝트명</th>
-          <th class="c-client" data-sort="client">거래처</th>
+          <th data-sort="name">프로젝트</th>
+          <th class="c-client" data-sort="client">클라이언트</th>
           <th class="c-date" data-sort="period">날짜</th>
           <th class="c-status" data-sort="status">상태</th>
           <th class="c-total" data-sort="amount">합계 (VAT 포함)</th>
@@ -776,8 +820,8 @@
   <div class="cal" id="calendar" popover></div>
   <form method="dialog" id="projectForm">
     <h2 id="projectDialogTitle">프로젝트</h2>
-    <label class="wide">프로젝트명<input name="name" required autocomplete="off"></label>
-    <label class="half">거래처<select name="partnerId"></select></label>
+    <label class="wide">프로젝트<input name="name" required autocomplete="off"></label>
+    <label class="half">클라이언트<select name="partnerId"></select></label>
     <label>상태<select name="status"></select></label>
     <label>결제단계<select name="paymentStage"></select></label>
     <label class="half">공급가 (VAT 별도)<input name="supply" class="money" inputmode="numeric" autocomplete="off"></label>
@@ -1172,10 +1216,17 @@ function bind(node, obj, key, { ph = "", num = false, multiline = false, enterNe
   return node;
 }
 
+// 줄 옆 버튼 그림: 모서리가 둥근 삼각형(위·아래)과 굵고 끝이 둥근 X
+const TOOL_ICONS = {
+  "↑": '<svg viewBox="0 0 12 12"><path d="M6 3.4 9.6 8.6H2.4Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  "↓": '<svg viewBox="0 0 12 12"><path d="M6 8.6 9.6 3.4H2.4Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  "×": '<svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+};
 function tools(buttons) {
   const box = el("div", "row-tools");
   buttons.forEach(([text, title, fn, cls]) => {
-    const b = el("button", cls, text);
+    const b = el("button", cls, "");
+    b.innerHTML = TOOL_ICONS[text] || text;
     b.type = "button"; b.title = title; b.tabIndex = -1;
     b.addEventListener("click", fn);
     box.append(b);
@@ -1242,7 +1293,7 @@ function render(focus) {
       ["×", "분류 삭제", () => removeGroup(gi), "del"],
     ]));
     head.append(
-      bind(td("project"), g, "project", { ph: gi === 0 ? "프로젝트명" : "" }),
+      bind(td("project"), g, "project", { ph: gi === 0 ? "프로젝트" : "" }),
       bind(td("category"), g, "category", { ph: "분류" }),
       td(), td(), td(), last);
     tbody.append(head);
@@ -1445,7 +1496,7 @@ function moveRow(kind, id, targetId, after) {
   const local = (kind === "projects" && !hasOrderCol) || (kind === "partners" && !hasPartnerOrderCol);
   if (local && sb && signedIn && !orderWarned) {
     orderWarned = true;
-    alert((kind === "partners" ? "거래처" : "프로젝트") + " 순서는 지금 이 PC에만 기억됩니다.\n서버에도 저장하려면 Supabase에서 안내받은 SQL 한 줄을 실행한 뒤 새로고침해 주세요.");
+    alert((kind === "partners" ? "파트너" : "프로젝트") + " 순서는 지금 이 PC에만 기억됩니다.\n서버에도 저장하려면 Supabase에서 안내받은 SQL 한 줄을 실행한 뒤 새로고침해 주세요.");
   }
 }
 function resetOrder(kind) {
@@ -1557,11 +1608,11 @@ function renderList() {
 
     const total = cell("c-total", `₩ ${fmt(quoteTotal(q))}`);
     sideTools(total, () => duplicateQuote(q), () => deleteQuote(q));
-    const title = cell("", q.title, "프로젝트명 없음");
+    const title = cell("", q.title, "이름 없음");
     title.style.fontWeight = 600;
     tr.append(
       title,
-      labelDot(cell("c-client", q.client.company, "거래처 없음"), db.partners.find(x => sameName(x.name, q.client.company))),
+      labelDot(cell("c-client", q.client.company, "클라이언트 없음"), db.partners.find(x => sameName(x.name, q.client.company))),
       cell("c-date", q.date.replaceAll("-", ".")),
       stCell, total);
     dragRow(tr, "quotes", q);
@@ -1616,7 +1667,7 @@ function renderPartners() {
   // 묶음 끝에 놓이는 + 카드: 누르면 그 묶음의 구분이 체크된 새 거래처 창이 열림
   const addCard = group => {
     const b = el("button", "pcard pc-add", "+");
-    b.type = "button"; b.title = "새 거래처"; b.setAttribute("aria-label", `새 거래처 (${group})`);
+    const kor = group === "Partner" ? "새 파트너" : "새 클라이언트"; b.type = "button"; b.title = kor; b.setAttribute("aria-label", kor);
     b.addEventListener("click", () => openPartner(null, group));
     return b;
   };
@@ -1656,7 +1707,7 @@ function renderPartners() {
   if (lastGroup || !text) tbody.append(addCard(lastGroup || "Client"));
   const empty = $("partnerEmpty");
   empty.hidden = shown.length > 0;
-  empty.textContent = db.partners.length ? "조건에 맞는 거래처가 없습니다." : "아직 거래처가 없습니다. '+ 새 거래처'로 시작해 보세요.";
+  empty.textContent = db.partners.length ? "조건에 맞는 곳이 없습니다." : "아직 등록된 곳이 없습니다. + 카드로 시작해 보세요.";
   $("partnerCount").textContent = shown.length ? `${shown.length}곳` : "";
 }
 function duplicatePartner(src) {
@@ -1667,7 +1718,7 @@ function duplicatePartner(src) {
   openPartner(p);
 }
 function deletePartner(p) {
-  if (!confirm(`"${p.name}"을(를) 거래처에서 삭제할까요?\n이미 만든 견적서의 내용은 그대로 남습니다.`)) return false;
+  if (!confirm(`"${p.name}"을(를) 삭제할까요?\n이미 만든 견적서의 내용은 그대로 남습니다.`)) return false;
   db.partners.splice(db.partners.indexOf(p), 1);
   db.projects.forEach(j => { if (j.partnerId === p.id) j.partnerId = ""; });
   persist();
@@ -1683,7 +1734,7 @@ function openPartner(p, group) {             // group: 새로 만들 때 미리 
   f.label.value = v.label;
   f.tagClient.checked = p ? v.tags.includes("Client") : group !== "Partner";
   f.tagPartner.checked = p ? v.tags.includes("Partner") : group === "Partner";
-  $("partnerDialogTitle").textContent = p ? "거래처 수정" : "새 거래처";
+  { const kor = (p ? !v.tags.includes("Client") && v.tags.includes("Partner") : group === "Partner") ? "파트너" : "클라이언트"; $("partnerDialogTitle").textContent = p ? `${kor} 수정` : `새 ${kor}`; }
   $("partnerDelete").hidden = !p;
   $("partnerDialog").showModal();
   if (!p) f.name.focus();
@@ -1786,7 +1837,7 @@ function renderProjects() {
     sideTools(supply, () => duplicateProject(p), () => deleteProject(p));
     const name = cell("", p.name, "이름 없음");
     name.style.fontWeight = 600;
-    tr.append(name, labelDot(cell("c-client", partnerName(p.partnerId), "거래처 없음"), db.partners.find(x => x.id === p.partnerId)),
+    tr.append(name, labelDot(cell("c-client", partnerName(p.partnerId), "클라이언트 없음"), db.partners.find(x => x.id === p.partnerId)),
       cell("c-period", p.start ? `${p.start.replaceAll("-", ".")} ~` : "", "기간 없음"), stCell, supply);
     tr.addEventListener("click", e => { if (!e.target.closest("select, button")) openProject(p); });
     dragRow(tr, "projects", p);
@@ -1999,7 +2050,7 @@ $("projectYear").addEventListener("change", e => { projectFilter.year = e.target
 // 견적서를 '수주'로 바꾸면 그 내용으로 프로젝트를 만들지 물어봄
 function offerProject(q) {
   if (q.status !== "won" || db.projects.some(p => p.quoteId === q.id)) return;
-  if (!confirm(`"${q.title || "이 견적서"}"로 프로젝트를 만들까요?\n거래처와 공급가(${won(quoteSubtotal(q))})가 자동으로 들어갑니다.`)) return;
+  if (!confirm(`"${q.title || "이 견적서"}"로 프로젝트를 만들까요?\n클라이언트와 공급가(${won(quoteSubtotal(q))})가 자동으로 들어갑니다.`)) return;
   let partner = db.partners.find(x => sameName(x.name, q.client.company));
   if (!partner && q.client.company.trim()) {          // 거래처에 없는 회사면 함께 추가
     partner = normPartner({ name: q.client.company, person: q.client.person, phone: q.client.mobile, email: q.client.email, tags: ["Client"] });
