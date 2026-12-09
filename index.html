@@ -810,7 +810,8 @@
     --shadow-card: 0 1px 2px rgba(0, 0, 0, .18);
     --shadow-pop:  0 12px 40px rgba(0, 0, 0, .6);
   }
-  body[data-theme="dark"]:not([data-view="edit"]) .list-head img { filter: invert(1) brightness(1.6); }
+  body[data-theme="dark"]:not([data-view="edit"]) .list-head img { filter: invert(1) brightness(1.6); opacity: .8; }
+  body[data-theme="dark"]:not([data-view="edit"]) .list-head img.studio { opacity: .35; }
   body[data-theme="dark"]:not([data-view="edit"]) .btn.danger:hover { background: #4a252c; }
   body[data-theme="dark"]:not([data-view="edit"]) .mini:hover { background: #24406a; }
   body[data-theme="dark"]:not([data-view="edit"]) .pcard:hover { box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
