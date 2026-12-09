@@ -492,26 +492,79 @@
     color: var(--text-sub); font: 700 17px/40px var(--font); text-align: center;
   }
   .pc-logo.img { background: #fff center / contain no-repeat; box-shadow: inset 0 0 0 1px var(--border, rgba(0,0,0,.08)); background-origin: content-box; padding: 4px; box-sizing: border-box; }
-  dialog.pd .logo-pick { display: flex; align-items: center; justify-content: flex-start; gap: var(--s-3); font-size: 13px; color: var(--text-sub); }
-  .logo-pick .pc-logo { cursor: pointer; }
-  dialog.pd .logo-pick .mini { margin: 0; }
-  .logo-pick small { color: var(--text-sub); opacity: .8; }
   .pc-title { min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
   .pc-name { max-width: 100%; font: 700 16px/1.3 var(--font); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pc-tags { display: flex; gap: 4px; }
   .pc-tags:empty { display: none; }
   .pc-info { margin-top: auto; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .pc-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pc-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }   /* 빈 줄도 자리를 지켜 카드끼리 줄이 맞음 */
   .pc-person { font: 600 14px/1.4 var(--font); color: var(--text); }
   .pc-person.muted { color: var(--grey-400); font-weight: 500; }
   .pc-more { margin-left: 6px; color: var(--text-weak); font: var(--t-small); }
-  .ct-list { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-  .ct-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px; gap: 6px; align-items: center; padding-top: var(--s-3); border-top: 1px solid var(--border); }
-  .ct-row input:nth-child(3) { grid-column: 1; }
-  .pd .ct-row input { height: 38px; min-width: 0; padding: 0 10px; border-radius: var(--r-sm); font-size: 14px; }
-  .ct-row .x { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--grey-400); font-size: 16px; cursor: pointer; }
+  /* 파트너 창: 로고 + 회사명·홈페이지 / 담당자 / 세부 정보 */
+  #partnerForm { padding: 36px; gap: var(--s-4) var(--s-3); }
+  #partnerForm h3 { margin-top: var(--s-4); padding-top: var(--s-6); }
+  #partnerForm .foot { margin-top: var(--s-6); }
+  .pf-head { display: flex; align-items: stretch; gap: var(--s-5); position: relative; }
+  .pf-logo { position: relative; flex: none; }
+  .pf-head .pc-logo { width: 112px; height: 112px; font-size: 40px; line-height: 112px; border-radius: 24px; cursor: pointer; }
+  .pf-head .pc-logo.img { padding: 12px; }
+  #logoClear { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--surface); font-size: 12px; line-height: 20px; cursor: pointer; opacity: 0; transition: opacity .12s; }
+  .pf-logo:hover #logoClear, #logoClear:focus-visible { opacity: 1; }
+  .pf-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  dialog.pd .pf-id > input { height: auto; padding: 1px 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; }
+  dialog.pd .pf-name { font: 700 24px/1.25 var(--font); color: var(--text); letter-spacing: -.01em; }
+  dialog.pd .pf-url { font: 500 11px/1.4 var(--font); color: var(--text-weak); }
+  dialog.pd .pf-id > input:focus { box-shadow: 0 1px 0 var(--primary); }
+  dialog.pd .pf-id > input::placeholder { color: var(--grey-400); }
+  .pf-top { display: flex; align-items: center; margin-bottom: 8px; }
+  .pf-id { justify-content: flex-end; }
+  .pd .pf-id .swatches { gap: 6px; }
+  dialog.pd .pf-url { margin-bottom: 6px; }   /* 로고 모서리가 둥글어서, 아래 끝보다 살짝 올려야 균형이 맞음 */
+  .pd .pf-id .swatches i { width: 11px; height: 11px; box-shadow: none; opacity: .55; transition: opacity .1s, box-shadow .1s; }
+  .pd .pf-id .swatches label:hover i { opacity: 1; }
+  .pd .pf-id .swatches i.none { border-width: 1px; }
+  .pd .pf-id .swatches input:checked + i { opacity: 1; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--text); }
+  /* 구분(Client / Partner): 오른쪽 위의 작은 글자 두 개. 하나만 켜지고, 켜진 쪽이 파랑 */
+  dialog.pd .pf-tags { position: absolute; top: 5px; right: 0; display: flex; gap: 10px; }
+  dialog.pd .pf-tags label { position: relative; color: var(--grey-400); font: 700 10px/1.4 var(--font); letter-spacing: .02em; cursor: pointer; user-select: none; transition: color .12s; }
+  dialog.pd .pf-tags input { position: absolute; opacity: 0; pointer-events: none; }
+  dialog.pd .pf-tags label:hover { color: var(--text-sub); }
+  dialog.pd .pf-tags label:has(input:checked) { color: var(--primary); }
+  /* 색 라벨: 회사명 위의 점 하나. 누르면 색을 고르는 줄이 펼쳐짐 */
+  #labelDot { flex: none; width: 10px; height: 10px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--grey-300, #d1d6db); cursor: pointer; transition: transform .1s; }
+  #labelDot.none { background: none; border: 1.5px dashed var(--grey-400); }
+  #labelDot:hover { transform: scale(1.2); }
+  .pf-top { position: relative; }
+  .pd .pf-id .swatches { display: none; position: absolute; left: -8px; top: 20px; z-index: 2; padding: 8px 10px; border-radius: 999px; background: var(--surface); box-shadow: 0 4px 16px rgba(0, 27, 55, .16), 0 0 0 1px var(--border); }
+  .pd .pf-id .swatches.open { display: flex; }
+  .pd .pf-id .swatches i { opacity: 1; }
+  #partnerForm .pf-memo { margin-top: var(--s-4); }
+  #partnerForm .pf-memo textarea { height: 64px; background: var(--grey-100); border-color: transparent; }
+  #logoHint { grid-column: 1 / -1; color: var(--text-weak); font: var(--t-tiny); }
+  #logoHint:empty { display: none; }
+  .ct-list { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--s-2); }
+  .ct-row {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 4px 0; align-items: center;
+    padding: 14px var(--s-5); border-radius: var(--r-md); background: var(--grey-100); cursor: pointer;
+    box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .12s;
+  }
+  .ct-row:hover { box-shadow: inset 0 0 0 1.5px var(--grey-300, var(--border)); }
+  .ct-row.main { box-shadow: inset 0 0 0 1.5px var(--primary); }
+  .ct-a { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-right: var(--s-4); }
+  dialog.pd .ct-row input { height: 24px; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; font: var(--t-small); color: var(--text-sub); cursor: text; }
+  dialog.pd .ct-row > input { width: 100%; box-sizing: border-box; }
+  dialog.pd .ct-row > input[data-k="dept"] { padding-right: var(--s-4); color: var(--text-weak); }
+  dialog.pd .ct-row > input[data-k="phone"], dialog.pd .ct-row > input[data-k="email"] { padding-left: var(--s-4); border-left: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  dialog.pd .ct-a input[data-k="person"] { flex: none; field-sizing: content; min-width: 2.5em; max-width: 60%; font: 700 15px/1.3 var(--font); color: var(--text); }
+  dialog.pd .ct-a input[data-k="position"] { flex: 1; font: 500 12px/1.3 var(--font); color: var(--text-weak); }
+  dialog.pd .ct-row input:focus { box-shadow: 0 1px 0 var(--primary); }
+  dialog.pd .ct-row input::placeholder { color: var(--grey-400); font-weight: 500; }
+  .ct-row .x { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--grey-400); font-size: 15px; line-height: 22px; cursor: pointer; opacity: 0; transition: opacity .12s; }
+  .ct-row:hover .x, .ct-row .x:focus-visible { opacity: 1; }
   .ct-row .x:hover { background: var(--danger-soft); color: var(--danger); }
-  dialog.pd .ct-list .mini { margin: 0; }
+  #ctAdd { grid-column: 1 / -1; justify-self: start; margin: -4px 0 0; padding: 4px 2px; border: 0; background: none; color: var(--text-weak); font: 600 13px/1.4 var(--font); cursor: pointer; }
+  #ctAdd:hover { color: var(--primary); }
   .pc-pos { margin-left: 6px; color: var(--text-weak); font-weight: 500; }
   .pc-line { font: var(--t-small); color: var(--text-weak); font-variant-numeric: tabular-nums; }
   .pcard .side-tools { left: auto; right: 8px; top: 8px; transform: none; padding: 0; background: var(--surface); border-radius: var(--r-sm); }
@@ -896,36 +949,42 @@
 
 <dialog class="pd" id="partnerDialog">
   <form method="dialog" id="partnerForm">
-    <h2 id="partnerDialogTitle">거래처</h2>
-    <label class="wide">이름 (회사명)<input name="name" required autocomplete="off"></label>
-    <label>담당자<input name="person" autocomplete="off"></label>
-    <label>직책<input name="position" autocomplete="off"></label>
-    <label>연락처<input name="phone" autocomplete="off"></label>
-    <label>메일<input name="email" type="email" autocomplete="off"></label>
-    <div class="ct-list" id="ctList"><button type="button" class="mini" id="ctAdd">+ 담당자</button></div>
-    <label class="wide">홈페이지<input name="url" autocomplete="off"></label>
-    <label class="wide">메모<textarea name="memo"></textarea></label>
-    <div class="wide logo-pick">
-      <span>로고</span>
-      <div class="pc-logo" id="logoPreview" title="이미지 고르기"></div>
-      <button type="button" class="mini" id="logoChoose">이미지 고르기</button>
-      <button type="button" class="mini" id="logoClear" hidden>지우기</button>
-      <small id="logoHint"></small>
+    <div class="wide pf-head">
+      <div class="pf-logo">
+        <div class="pc-logo" id="logoPreview" title="로고 이미지 고르기"></div>
+        <button type="button" id="logoClear" title="로고 지우기" aria-label="로고 지우기" hidden>×</button>
+      </div>
+      <div class="pf-id">
+        <div class="pf-top">
+          <button type="button" id="labelDot" title="색 라벨 고르기" aria-label="색 라벨 고르기"></button>
+          <div class="swatches" role="radiogroup" aria-label="색 라벨">
+            <label title="없음"><input type="radio" name="label" value="" checked><i class="none"></i></label>
+            <label title="빨강"><input type="radio" name="label" value="red"><i style="background:#f04452"></i></label>
+            <label title="주황"><input type="radio" name="label" value="orange"><i style="background:#f59f00"></i></label>
+            <label title="노랑"><input type="radio" name="label" value="yellow"><i style="background:#f5c400"></i></label>
+            <label title="초록"><input type="radio" name="label" value="green"><i style="background:#12b886"></i></label>
+            <label title="청록"><input type="radio" name="label" value="teal"><i style="background:#15aabf"></i></label>
+            <label title="파랑"><input type="radio" name="label" value="blue"><i style="background:#3182f6"></i></label>
+            <label title="남색"><input type="radio" name="label" value="indigo"><i style="background:#4c6ef5"></i></label>
+            <label title="보라"><input type="radio" name="label" value="purple"><i style="background:#8b5cf6"></i></label>
+            <label title="분홍"><input type="radio" name="label" value="pink"><i style="background:#e64980"></i></label>
+            <label title="회색"><input type="radio" name="label" value="grey"><i style="background:#868e96"></i></label>
+          </div>
+          </div>
+        <input name="name" class="pf-name" required autocomplete="off" placeholder="회사명" aria-label="회사명">
+        <input name="url" class="pf-url" autocomplete="off" placeholder="홈페이지 주소" aria-label="홈페이지 주소">
+      </div>
+      <div class="checks pf-tags">
+        <label><input type="checkbox" name="tagClient"> Client</label>
+        <label><input type="checkbox" name="tagPartner"> Partner</label>
+      </div>
       <input type="file" id="logoFile" accept="image/*" hidden>
     </div>
-    <div class="wide swatches">
-      <span>색 라벨</span>
-      <label title="없음"><input type="radio" name="label" value="" checked><i class="none"></i></label>
-      <label title="빨강"><input type="radio" name="label" value="red"><i style="background:#f04452"></i></label>
-      <label title="주황"><input type="radio" name="label" value="orange"><i style="background:#f59f00"></i></label>
-      <label title="초록"><input type="radio" name="label" value="green"><i style="background:#12b886"></i></label>
-      <label title="파랑"><input type="radio" name="label" value="blue"><i style="background:#3182f6"></i></label>
-      <label title="보라"><input type="radio" name="label" value="purple"><i style="background:#8b5cf6"></i></label>
-    </div>
-    <div class="wide checks">
-      <label><input type="checkbox" name="tagClient"> Client (발주처)</label>
-      <label><input type="checkbox" name="tagPartner"> Partner (협력사)</label>
-    </div>
+    <small id="logoHint"></small>
+    <h3>담당자</h3>
+    <div class="ct-list" id="ctList"></div>
+    <button type="button" id="ctAdd">+ 담당자</button>
+    <label class="wide pf-memo"><textarea name="memo" placeholder="메모" aria-label="메모"></textarea></label>
     <div class="wide foot">
       <button type="button" class="btn danger" id="partnerDelete">삭제</button>
       <span class="grow"></span>
@@ -1036,7 +1095,7 @@ const uuid = () => crypto.randomUUID ? crypto.randomUUID()
   : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 const PARTNER_TAGS = ["Client", "Partner"];
 // 거래처 색 라벨 (없음 + 5색)
-const LABELS = { red: "#f04452", orange: "#f59f00", green: "#12b886", blue: "#3182f6", purple: "#8b5cf6" };
+const LABELS = { red: "#f04452", orange: "#f59f00", yellow: "#f5c400", green: "#12b886", teal: "#15aabf", blue: "#3182f6", indigo: "#4c6ef5", purple: "#8b5cf6", pink: "#e64980", grey: "#868e96" };
 // 거래처명 앞에 붙이는 색 점
 function labelDot(cell, partner) {
   const color = LABELS[partner?.label];
@@ -1047,13 +1106,13 @@ function normPartner(p) {
   return {
     // Notion에서 온 번호(붙임표 없는 32자)는 표준 모양으로 바꿔 씀
     id: str(p?.id).replace(/^([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/i, "$1-$2-$3-$4-$5").toLowerCase() || uuid(),
-    name: str(p?.name).trim(), person: str(p?.person), position: str(p?.position),
+    name: str(p?.name).trim(), person: str(p?.person), position: str(p?.position), dept: str(p?.dept),
     phone: str(p?.phone), email: str(p?.email), url: str(p?.url), memo: str(p?.memo),
     tags: (Array.isArray(p?.tags) ? p.tags : []).filter(t => PARTNER_TAGS.includes(t)),
     label: LABELS[p?.label] ? p.label : "",
     // 대표 담당자(위 person…) 말고 더 있는 담당자들
     contacts: (Array.isArray(p?.contacts) ? p.contacts : [])
-      .map(c => ({ person: str(c?.person).trim(), position: str(c?.position).trim(), phone: str(c?.phone).trim(), email: str(c?.email).trim() }))
+      .map(c => ({ person: str(c?.person).trim(), position: str(c?.position).trim(), dept: str(c?.dept).trim(), phone: str(c?.phone).trim(), email: str(c?.email).trim() }))
       .filter(c => c.person || c.phone || c.email),
     logo: /^data:image\/(png|jpeg|webp);base64,/.test(str(p?.logo)) ? str(p.logo) : "",   // 작게 줄인 로고 그림
     ...(Number.isFinite(p?.order) ? { order: p.order } : {}),
@@ -1172,9 +1231,10 @@ const partnerRow = p => ({
   ...(hasPartnerOrderCol ? { sort_order: p.order ?? null } : {}),
   ...(hasPartnerLabel ? { label: p.label } : {}),
   ...(hasPartnerLogo ? { logo: p.logo || "" } : {}),
-  ...(hasPartnerContacts ? { contacts: p.contacts || [] } : {}),
+  // 대표 담당자의 부서는 따로 칸이 없어, 추가 담당자 목록 맨 앞에 main 표시를 한 줄로 함께 실어 둠
+  ...(hasPartnerContacts ? { contacts: [...(p.dept ? [{ main: true, dept: p.dept }] : []), ...(p.contacts || [])] } : {}),
 });
-const partnerFromRow = r => normPartner({ ...r, person: r.contact_person, updatedAt: Date.parse(r.updated_at), order: r.sort_order ?? undefined });
+const partnerFromRow = r => normPartner({ ...r, dept: (Array.isArray(r.contacts) ? r.contacts : []).find(c => c?.main)?.dept, contacts: (Array.isArray(r.contacts) ? r.contacts : []).filter(c => !c?.main), person: r.contact_person, updatedAt: Date.parse(r.updated_at), order: r.sort_order ?? undefined });
 // 서버와 맞추는 표들. synced = id → 서버에 마지막으로 올린 내용
 let hasOrderCol = false;                   // 서버의 프로젝트 표에 순서 칸(sort_order)이 있는지
 const projectRow = p => ({
@@ -1762,8 +1822,7 @@ function renderPartners() {
     if (p.position) who.append(el("span", "pc-pos", p.position));
     if (p.contacts.length) { const more = el("span", "pc-more", `외 ${p.contacts.length}명`); who.append(more); who.title = [p.person, ...p.contacts.map(c => c.person)].filter(Boolean).join(", "); }
     info.append(who);
-    if (p.phone) info.append(line("pc-line", p.phone));
-    if (p.email) info.append(line("pc-line", p.email));
+    info.append(line("pc-line", p.phone), line("pc-line", p.email));
     tr.append(head, info);
     sideTools(tr, () => duplicatePartner(p), () => deletePartner(p));
     tr.addEventListener("click", e => { if (!e.target.closest("button")) openPartner(p); });
@@ -1802,26 +1861,53 @@ function shrinkLogo(file) {
     img.src = url;
   });
 }
-// 추가 담당자 줄: 이름 · 직책 · 연락처 · 메일
-function contactRow(c) {
+// 담당자 한 명 = 카드 하나: 이름 직책 | 연락처 / 부서 | 메일. 카드를 누르면 대표(파란 테두리)로 지정
+function contactRow(c, main) {
   const row = el("div", "ct-row");
-  [["person", "이름"], ["position", "직책"], ["phone", "연락처"], ["email", "메일"]].forEach(([k, ph]) => {
-    const i = document.createElement("input");
-    i.dataset.k = k; i.placeholder = ph; i.value = c?.[k] || ""; i.autocomplete = "off";
-    row.append(i);
-  });
+  const input = (k, ph) => { const i = document.createElement("input"); i.dataset.k = k; i.placeholder = ph; i.value = c?.[k] || ""; i.autocomplete = "off"; return i; };
+  const a = el("div", "ct-a");
+  a.append(input("person", "이름"), input("position", "직책"));
   const x = el("button", "x", "×");
   x.type = "button"; x.title = "이 담당자 지우기";
-  x.addEventListener("click", () => row.remove());
-  row.append(x);
+  x.addEventListener("click", e => {
+    e.stopPropagation();
+    row.remove();
+    const list = $("ctList");
+    if (!list.children.length) list.append(contactRow());
+    if (!list.querySelector(".main")) setMainContact(list.firstElementChild);
+  });
+  row.append(a, input("phone", "연락처"), input("dept", "부서"), input("email", "메일"), x);
+  row.addEventListener("click", e => { if (!e.target.closest("input, button")) setMainContact(row); });
+  if (main) setMainContact(row);
   return row;
 }
-function showContacts(list) {
-  $("ctList").querySelectorAll(".ct-row").forEach(r => r.remove());
-  list.forEach(c => $("ctAdd").before(contactRow(c)));
+function setMainContact(row) {
+  $("ctList").querySelectorAll(".ct-row").forEach(r => { r.classList.remove("main"); r.title = "눌러서 대표 담당자로"; });
+  row.classList.add("main"); row.title = "대표 담당자";
 }
-const readContacts = () => [...$("ctList").querySelectorAll(".ct-row")].map(r => Object.fromEntries([...r.querySelectorAll("input")].map(i => [i.dataset.k, i.value.trim()])));
-$("ctAdd").addEventListener("click", () => { const r = contactRow(); $("ctAdd").before(r); r.querySelector("input").focus(); });
+function showContacts(list) {
+  $("ctList").replaceChildren(...(list.length ? list : [null]).map(c => contactRow(c)));
+  setMainContact($("ctList").firstElementChild);
+}const readContacts = () => [...$("ctList").querySelectorAll(".ct-row")].map(r => ({ ...Object.fromEntries([...r.querySelectorAll("input")].map(i => [i.dataset.k, i.value.trim()])), main: r.classList.contains("main") }));
+$("ctAdd").addEventListener("click", () => { const r = contactRow(); $("ctList").append(r); r.querySelector("input").focus(); });
+// 구분: Client / Partner 중 하나만 켜짐 (값은 숨은 체크 칸 두 개에 담김)
+["tagClient", "tagPartner"].forEach((k, i, all) => {
+  $("partnerForm").elements[k].addEventListener("change", e => {
+    e.target.checked = true;
+    $("partnerForm").elements[all[1 - i]].checked = false;
+  });
+});
+// 색 라벨: 점을 누르면 색 줄이 펼쳐지고, 고르면 닫힘
+function showLabelDot() {
+  const color = LABELS[$("partnerForm").elements.label.value];
+  $("labelDot").classList.toggle("none", !color);
+  $("labelDot").style.background = color || "";
+}
+const labelRow = document.querySelector("#partnerForm .swatches");
+$("labelDot").addEventListener("click", e => { e.stopPropagation(); labelRow.classList.toggle("open"); });
+labelRow.addEventListener("change", () => { showLabelDot(); labelRow.classList.remove("open"); });
+labelRow.addEventListener("click", e => e.stopPropagation());
+$("partnerDialog").addEventListener("click", () => labelRow.classList.remove("open"));
 let pendingLogo = "";
 function showLogoPick() {
   const name = $("partnerForm").elements.name.value;
@@ -1829,8 +1915,8 @@ function showLogoPick() {
   $("logoClear").hidden = !pendingLogo;
   $("logoHint").textContent = hasPartnerLogo ? "" : "서버에 로고 칸이 없어 새로 고치면 사라집니다.";
 }
-$("logoChoose").addEventListener("click", () => $("logoFile").click());
 $("logoPreview").addEventListener("click", () => $("logoFile").click());
+$("partnerForm").elements.name.addEventListener("input", showLogoPick);   // 로고가 없을 때 보이는 첫 글자를 이름에 맞춤
 $("logoClear").addEventListener("click", () => { pendingLogo = ""; showLogoPick(); });
 $("logoFile").addEventListener("change", async e => {
   const file = e.target.files[0];
@@ -1859,14 +1945,15 @@ function openPartner(p, group) {             // group: 새로 만들 때 미리 
   editingPartner = p;
   const f = $("partnerForm").elements;
   const v = p || normPartner({});
-  ["name", "person", "position", "phone", "email", "url", "memo"].forEach(k => { f[k].value = v[k]; });
+  ["name", "url", "memo"].forEach(k => { f[k].value = v[k]; });
   f.label.value = v.label;
   pendingLogo = v.logo || "";
   showLogoPick();
-  showContacts(v.contacts);
+  showContacts([...(v.person || v.position || v.dept || v.phone || v.email ? [v] : []), ...v.contacts]);
   f.tagClient.checked = p ? v.tags.includes("Client") : group !== "Partner";
-  f.tagPartner.checked = p ? v.tags.includes("Partner") : group === "Partner";
-  { const kor = (p ? !v.tags.includes("Client") && v.tags.includes("Partner") : group === "Partner") ? "파트너" : "클라이언트"; $("partnerDialogTitle").textContent = p ? `${kor} 수정` : `새 ${kor}`; }
+  f.tagPartner.checked = !f.tagClient.checked;
+  showLabelDot();
+  labelRow.classList.remove("open");
   $("partnerDelete").hidden = !p;
   $("partnerDialog").showModal();
   if (!p) f.name.focus();
@@ -1874,11 +1961,16 @@ function openPartner(p, group) {             // group: 새로 만들 때 미리 
 $("partnerForm").addEventListener("submit", () => {
   const f = $("partnerForm").elements;
   const p = editingPartner || normPartner({});
-  ["name", "person", "position", "phone", "email", "url", "memo"].forEach(k => { p[k] = f[k].value.trim(); });
+  ["name", "url", "memo"].forEach(k => { p[k] = f[k].value.trim(); });
+  { // 파란 테두리로 고른 사람이 대표, 나머지는 추가 담당자
+    const all = readContacts().filter(c => c.person || c.position || c.dept || c.phone || c.email);
+    const main = all.find(c => c.main) || all[0];
+    ["person", "position", "dept", "phone", "email"].forEach(k => { p[k] = main?.[k] || ""; });
+    p.contacts = normPartner({ contacts: all.filter(c => c !== main) }).contacts;
+  }
   p.tags = [f.tagClient.checked && "Client", f.tagPartner.checked && "Partner"].filter(Boolean);
   p.label = LABELS[f.label.value] ? f.label.value : "";
   p.logo = pendingLogo;
-  p.contacts = normPartner({ contacts: readContacts() }).contacts;
   p.updatedAt = Date.now();
   if (!editingPartner) db.partners.push(p);
   persist();
