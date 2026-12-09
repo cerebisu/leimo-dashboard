@@ -477,8 +477,8 @@
   .sub { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
   .sub-row { display: grid; gap: 6px; align-items: center; }
   .sub-row.payments    { grid-template-columns: 1fr 92px 124px 108px 146px 30px; }
-  .sub-row.purchases   { grid-template-columns: 1fr 124px 146px 30px; }
-  .sub-row.outsourcing { grid-template-columns: 1fr 124px 150px 146px 30px; }
+  .sub-row.purchases   { grid-template-columns: 1fr 124px 108px 146px 30px; }
+  .sub-row.outsourcing { grid-template-columns: 1fr 84px 96px 112px 108px 146px 30px; }
   .pd .sub-row input:not([type="checkbox"]), .pd .sub-row select { height: 38px; min-width: 0; padding: 0 10px; border-radius: var(--r-sm); font-size: 14px; }
   .sub-row .x { width: 30px; height: 30px; border: 0; border-radius: var(--r-sm); background: none; color: var(--grey-400); font-size: 16px; cursor: pointer; }
   .sub-row .x:hover { background: var(--danger-soft); color: var(--danger); }
@@ -641,10 +641,9 @@
     <label class="half">거래처<select name="partnerId"></select></label>
     <label>상태<select name="status"></select></label>
     <label>결제단계<select name="paymentStage"></select></label>
-    <label>공급가 (VAT 별도)<input name="supply" class="money" inputmode="numeric" autocomplete="off"></label>
+    <label class="half">공급가 (VAT 별도)<input name="supply" class="money" inputmode="numeric" autocomplete="off"></label>
     <label>시작일<input name="start" type="date"></label>
     <label>종료일<input name="end" type="date"></label>
-    <label>위치<input name="location" autocomplete="off"></label>
     <label class="wide">메모<textarea name="memo"></textarea></label>
 
     <h3>입금 <small>받은 돈 · 금액은 공급가액 기준</small><button type="button" class="mini" data-add="payments">+ 입금</button></h3>
@@ -812,6 +811,7 @@ function normEntry(e) {
   return {
     id: asUuid(e?.id), name: str(e?.name), stage: oneOf(STAGES, str(e?.stage)),
     amount: parseNum(e?.amount), vat: parseNum(e?.vat), paidOn: isDate(e?.paidOn) ? e.paidOn : "",
+    person: str(e?.person), birth: str(e?.birth),          // 외주: 받는 사람 이름 · 생년월일
   };
 }
 function normProject(p) {
@@ -919,9 +919,12 @@ const projectRow = p => ({
   ...(hasOrderCol ? { sort_order: p.order ?? null } : {}),
   created_at: new Date(p.createdAt).toISOString(), updated_at: new Date(p.updatedAt).toISOString(),
 });
-const entryRow = withStage => e => ({
+let hasPurchaseVat = false, hasOutPerson = false;   // 서버 표에 새 칸(매입 부가세, 외주 이름·생년월일)이 있는지
+const entryRow = kind => e => ({
   id: e.id, project_id: e.projectId, name: e.name, amount: Math.round(e.amount), paid_on: e.paidOn || null,
-  ...(withStage ? { stage: e.stage || null, vat: Math.round(e.vat) } : {}),
+  ...(kind === "payments" ? { stage: e.stage || null, vat: Math.round(e.vat) } : {}),
+  ...(kind === "purchases" && hasPurchaseVat ? { vat: Math.round(e.vat) } : {}),
+  ...(kind === "outsourcing" && hasOutPerson ? { person: e.person, birth: e.birth } : {}),
 });
 const entriesOf = kind => () => db.projects.flatMap(p => p[kind].map(e => ({ ...e, projectId: p.id })));
 // 순서가 중요: 거래처·견적서 → 프로젝트 → 그 안의 입금·매입·외주
@@ -929,9 +932,9 @@ const TABLES = [
   { name: "quotes",      list: () => db.quotes,          row: rowOf,           synced: new Map() },
   { name: "partners",    list: () => db.partners,        row: partnerRow,      synced: new Map() },
   { name: "projects",    list: () => db.projects,        row: projectRow,      synced: new Map() },
-  { name: "payments",    list: entriesOf("payments"),    row: entryRow(true),  synced: new Map() },
-  { name: "purchases",   list: entriesOf("purchases"),   row: entryRow(false), synced: new Map() },
-  { name: "outsourcing", list: entriesOf("outsourcing"), row: entryRow(false), synced: new Map() },
+  { name: "payments",    list: entriesOf("payments"),    row: entryRow("payments"),    synced: new Map() },
+  { name: "purchases",   list: entriesOf("purchases"),   row: entryRow("purchases"),   synced: new Map() },
+  { name: "outsourcing", list: entriesOf("outsourcing"), row: entryRow("outsourcing"), synced: new Map() },
 ];function scheduleSync(delay = 700) {
   setStatus("저장 중…");
   clearTimeout(syncTimer);
@@ -1620,7 +1623,7 @@ function openProject(p, preset) {
   fill(f.paymentStage, STAGES);
   f.partnerId.replaceChildren(new Option("(없음)", ""),
     ...[...db.partners].sort((a, b) => a.name.localeCompare(b.name, "ko")).map(x => new Option(x.name, x.id)));
-  ["name", "partnerId", "status", "paymentStage", "start", "end", "location", "memo"].forEach(k => { f[k].value = pj[k]; });
+  ["name", "partnerId", "status", "paymentStage", "start", "end", "memo"].forEach(k => { f[k].value = pj[k]; });
   f.supply.value = pj.supply ? fmt(pj.supply) : "";
   $("projectDialogTitle").textContent = p ? "프로젝트" : "새 프로젝트";
   $("projectDelete").hidden = !p;
@@ -1671,11 +1674,19 @@ function renderSub(kind) {
       showCalc();
       const amount = moneyInput(e, "amount", showCalc);
       amount.placeholder = "세전 금액";
-      row.append(name, amount, calc, date, x);
+      const text = (key, hint) => {
+        const i = el("input");
+        i.value = e[key]; i.placeholder = hint; i.autocomplete = "off";
+        i.addEventListener("input", () => { e[key] = i.value; });
+        return i;
+      };
+      row.append(name, text("person", "이름"), text("birth", "생년월일"), amount, calc, date, x);
     } else {
-      const amount = moneyInput(e, "amount");
-      amount.placeholder = "금액";
-      row.append(name, amount, date, x);
+      const vat = moneyInput(e, "vat", renderSummary);
+      vat.placeholder = "부가세";
+      const amount = moneyInput(e, "amount", () => { e.vat = Math.floor(e.amount * 0.1); vat.show(); });   // 부가세는 10%로 자동, 고칠 수 있음
+      amount.placeholder = "공급가액";
+      row.append(name, amount, vat, date, x);
     }
     box.append(row);
   });
@@ -1693,6 +1704,7 @@ function renderSummary() {
     ["원천징수 3.3%", won(tax)], ["외주 실지급액", won(out - tax)],
     ["순이익 (공급가 − 매입 − 외주)", won(profit), profit < 0], ["수행일수", days ? `${days}일` : "—"],
     ["일 단가 (순이익 ÷ 일수)", days ? won(profit / days) : "—"], ["입금 부가세 합계", won(sum(pj.payments, e => e.vat))],
+    ["매입 부가세 합계", won(sum(pj.purchases, e => e.vat))],
   ];
   $("projectSummary").replaceChildren(...items.map(([label, value, warn]) => {
     const d = el("div", warn ? "warn" : "");
@@ -1702,7 +1714,7 @@ function renderSummary() {
 }
 $("projectForm").addEventListener("input", () => {
   const f = $("projectForm").elements;
-  ["name", "partnerId", "status", "paymentStage", "start", "end", "location", "memo"].forEach(k => { pj[k] = f[k].value; });
+  ["name", "partnerId", "status", "paymentStage", "start", "end", "memo"].forEach(k => { pj[k] = f[k].value; });
   pj.supply = parseNum(f.supply.value);
   renderSummary();
 });
@@ -1971,6 +1983,8 @@ function showLogin(message = "") {
 async function enter() {
   hasOrderCol = !(await sb.from("projects").select("sort_order").limit(1)).error;
   hasPartnerOrderCol = !(await sb.from("partners").select("sort_order").limit(1)).error;
+  hasPurchaseVat = !(await sb.from("purchases").select("vat").limit(1)).error;
+  hasOutPerson = !(await sb.from("outsourcing").select("person, birth").limit(1)).error;
   const names = ["quotes", "partners", "projects", "payments", "purchases", "outsourcing"];
   const res = await Promise.all(names.map(n => sb.from(n).select("*")));
   const bad = res.find(r => r.error);
@@ -1983,7 +1997,7 @@ async function enter() {
   db.partners = pr.map(partnerFromRow);
   const entries = (rows, id) => rows.filter(x => x.project_id === id)
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .map(x => ({ id: x.id, name: x.name, stage: x.stage, amount: x.amount, vat: x.vat, paidOn: x.paid_on }));
+    .map(x => ({ id: x.id, name: x.name, stage: x.stage, amount: x.amount, vat: x.vat, paidOn: x.paid_on, person: x.person, birth: x.birth }));
   db.projects = jr.map(r => normProject({
     id: r.id, name: r.name, partnerId: r.partner_id, quoteId: r.quote_id, status: r.status,
     paymentStage: r.payment_stage, supply: r.supply_amount, start: r.period_start, end: r.period_end,
